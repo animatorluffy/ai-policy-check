@@ -1,0 +1,33 @@
+{
+  "name": "ai-policy-check",
+  "version": "0.1.0",
+  "description": "Check whether an open source project allows AI-assisted contributions before you open a pull request.",
+  "type": "module",
+  "bin": {
+    "ai-policy-check": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "open-source",
+    "contributing",
+    "policy",
+    "github",
+    "pull-request",
+    "cli"
+  ],
+  "author": "animatorluffy",
+  "license": "MIT"
+}

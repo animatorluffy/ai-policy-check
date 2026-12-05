@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { analyze, classifySentence, splitSentences } from '../src/classify.js';
+
+const file = (path, text) => ({ path, text });
+
+test('a project that bans LLM pull requests is banned', () => {
+  const result = analyze([
+    file(
+      'CONTRIBUTING.md',
+      `## Use of generative AI
+
+Please do not open pull requests generated with an LLM. We want to hear from you in your own words.
+Comments written by an LLM are not acceptable.
+If you use an LLM to translate your description, that is fine.
+
+LLMs must not be used to fix issues labelled good first issue.`,
+    ),
+  ]);
+  assert.equal(result.verdict, 'banned');
+  assert.equal(result.beginnerBan, true);
+});
+
+test('a project that welcomes AI help is allowed', () => {
+  const result = analyze([
+    file('CONTRIBUTING.md', '## AI-Generated Contributions\n\nUsing AI tools while contributing is acceptable.\n'),
+  ]);
+  assert.equal(result.verdict, 'allowed');
+});
+
+test('limits on some kinds of AI use make it "allowed with limits", not banned', () => {
+  const result = analyze([
+    file(
+      '.github/AI_POLICY.md',
+      `# AI Policy
+
+This project welcomes contributions made with AI assistance.
+We do not accept PRs from automated contribution farms used to mass-submit changes.
+Submitting large AI code blobs without meaningful review is prohibited.
+Mention significant AI assistance in the PR description.`,
+    ),
+  ]);
+  assert.equal(result.verdict, 'allowed-with-limits');
+  assert.equal(result.limits, true);
+  assert.equal(result.disclosure, true);
+});
+
+test('orders to an AI agent in AGENTS.md are not read as a ban on contributors', () => {
+  const result = analyze([
+    file('AGENTS.md', "Don't open issues or submit pull requests on your own initiative.\nDo not use `any` in TypeScript."),
+    file('CONTRIBUTING.md', 'This project allows contributions made with the help of AI tools.'),
+  ]);
+  assert.equal(result.verdict, 'allowed');
+});
+
+test('sentences in an AI section count even without the word AI', () => {
+  const result = analyze([
+    file(
+      'CONTRIBUTING.md',
+      '## AI assistance\n\nAI help is welcome.\n\nYou must be able to explain what your change does.\n\n## Testing\n\nYou must be able to explain the test plan to reviewers.',
+    ),
+  ]);
+  assert.equal(result.mustUnderstand, true);
+  assert.equal(result.evidence.filter((e) => e.kind === 'understand').length, 1);
+});
+
+test('no AI words means no policy', () => {
+  const result = analyze([file('CONTRIBUTING.md', '# Contributing\n\nPlease run the tests before you open a pull request.')]);
+  assert.equal(result.verdict, 'no-policy');
+});
+
+test('the same sentence in AGENTS.md and CLAUDE.md is only counted once', () => {
+  const text = 'No PRs of LLM-generated code are accepted here.';
+  const result = analyze([file('AGENTS.md', text), file('CLAUDE.md', text)]);
+  assert.equal(result.counts.ban, 1);
+});
+
+test('inline backticks do not hide the rest of the file', () => {
+  const sentences = splitSentences(
+    'Reply with a fenced code block (`` ``` ``) and the output.\n\n## AI assistance\n\nAI assistance is welcome here.',
+  );
+  assert.ok(sentences.some((s) => s.text === 'AI assistance is welcome here.' && s.aiSection));
+});
+
+test('real code blocks are skipped', () => {
+  const sentences = splitSentences('Intro text here.\n\n```md\nAI is not allowed in this example.\n```\n\nOutro text here.');
+  assert.deepEqual(
+    sentences.map((s) => s.text),
+    ['Intro text here.', 'Outro text here.'],
+  );
+});
+
+test('classifySentence ignores sentences that are not about AI or contributions', () => {
+  assert.equal(classifySentence('Never mutate state in reducers.', { aiFile: true }), null);
+  assert.equal(classifySentence('Do not open issues for security problems.'), null);
+});
