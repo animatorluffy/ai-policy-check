@@ -1,6 +1,6 @@
 {
   "name": "ai-policy-check",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Check whether an open source project allows AI-assisted contributions before you open a pull request.",
   "type": "module",
   "bin": {
@@ -29,5 +29,13 @@
     "cli"
   ],
   "author": "animatorluffy",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/animatorluffy/ai-policy-check.git"
+  },
+  "bugs": {
+    "url": "https://github.com/animatorluffy/ai-policy-check/issues"
+  },
+  "homepage": "https://github.com/animatorluffy/ai-policy-check#readme"
 }
