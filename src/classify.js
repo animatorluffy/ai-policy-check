@@ -7,16 +7,19 @@ const BAN_PATTERNS = [
   /\bnot to (?:use|open|submit|send|generate|contribute)\b/i,
   /\b(?:forbidden|prohibited|banned|disallowed|not allowed|not accepted|not acceptable|unacceptable|not permitted|(?:will|do|does) not accept|won't accept|don't accept|closed automatically|auto-closed|will be rejected)\b/i,
   /^\W*no\s+(?:[\w-]+\s+){0,3}?(?:PRs?|pull requests?|contributions?|code|patches|submissions?)\b/i,
+  /^\W*no\s+(?:[\w-]+\s+){0,4}?(?:is|are|will be)\s+(?:allowed|permitted|accepted|welcome)\b/i,
 ];
 
 const ALLOW =
   /\b(?:welcomes?|welcomed|acceptable|allowed|allows?|permitted|permits?|encouraged|is fine|are fine|is ok(?:ay)?|feel free to use|you (?:may|can) use)\b/i;
 const LIMITED_KIND =
-  /\b(?:unless|unreviewed|unchecked|unverified|fully automat\w*|automated|farms?|mass|bulk|bursts?|large|blobs?|vibe|prompt[- ]dump\w*|on (?:your|its|their) own|low[- ]effort|spam\w*)\b|\bwithout (?:\w+ ){0,2}(?:review\w*|oversight|check\w*|understanding|testing|tests|human)\b/i;
+  /\b(?:unless|unreviewed|unchecked|unverified|fully automat\w*|automated|farms?|mass|bulk|bursts?|large|blobs?|vibe|prompt[- ]dump\w*|on (?:your|its|their) own|low[- ]effort|spam\w*|media|images?|art(?:work)?|videos?|audio|illustrations?|logos?)\b|\bwithout (?:\w+ ){0,2}(?:review\w*|oversight|check\w*|understanding|testing|tests|human)\b/i;
 const BEGINNER = /good[\s-]first[\s-]issues?|beginner|first[\s-]timers?/i;
 const DISCLOSE =
   /\b(?:disclos\w*|declare|assisted-by|transparent|to which degree)\b|\b(?:mention|state|note)\b.*\b(?:PR|pull request|description|commit)\b/i;
 const UNDERSTAND = /\b(?:understand\w*|explain\w*|accountab\w*)\b/i;
+const IF_YOU_CANNOT_UNDERSTAND =
+  /\b(?:if|when) you (?:can't|cannot|can not|don't|do not|aren't able to|are not able to|are unable to)\s+(?:fully\s+)?(?:explain|understand|justify|defend)\b/i;
 const CONTRIBUTION_WORDS = /\b(?:PRs?|pull requests?|issues?|contribut\w*|commits?)\b/i;
 
 const AI_FILE = /(?:^|\/)(?:AGENTS|CLAUDE|GEMINI)\.md$|copilot-instructions\.md$|AI[_-]?(?:POLICY)?\.md$/i;
@@ -97,6 +100,9 @@ export function classifySentence(sentence, { aiFile = false, aiSection = false }
   if (!ai && !aiFile && !aiSection) return null;
 
   const relevantAction = ai || CONTRIBUTION_WORDS.test(sentence);
+  // "If you can't explain your change, do not contribute" asks you to
+  // understand your code. It does not ban AI help.
+  if (IF_YOU_CANNOT_UNDERSTAND.test(sentence)) return 'understand';
   if (relevantAction && BAN_PATTERNS.some((pattern) => pattern.test(sentence))) {
     if (BEGINNER.test(sentence)) return 'beginner-ban';
     if (!ai && !aiSection) return null;

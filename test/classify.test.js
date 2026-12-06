@@ -94,3 +94,34 @@ test('classifySentence ignores sentences that are not about AI or contributions'
   assert.equal(classifySentence('Never mutate state in reducers.', { aiFile: true }), null);
   assert.equal(classifySentence('Do not open issues for security problems.'), null);
 });
+
+test('"No AI-generated media is allowed" is a limit, not an allow', () => {
+  assert.equal(classifySentence('No AI-generated media is allowed (art, images, videos, audio, etc.).'), 'limit');
+  assert.equal(classifySentence('No LLM-written code is accepted.'), 'ban');
+});
+
+test('"if you cannot explain it, do not contribute" asks you to understand, it is not a ban', () => {
+  assert.equal(
+    classifySentence(
+      "If you can't explain what your changes do without the aid of AI tools, do not contribute to this project.",
+    ),
+    'understand',
+  );
+});
+
+test('a policy that welcomes AI but bans AI media is allowed with limits', () => {
+  const result = analyze([
+    file(
+      'AI_POLICY.md',
+      `# AI Policy
+
+As a project, we welcome AI as a tool!
+All AI usage in any form must be disclosed.
+If you can't explain what your changes do without the aid of AI tools, do not contribute to this project.
+No AI-generated media is allowed (art, images, videos, audio, etc.).`,
+    ),
+  ]);
+  assert.equal(result.verdict, 'allowed-with-limits');
+  assert.equal(result.counts.ban, 0);
+  assert.equal(result.mustUnderstand, true);
+});
