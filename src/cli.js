@@ -2,18 +2,20 @@ import { readFileSync } from 'node:fs';
 import { analyze, isAIFile } from './classify.js';
 import { createClient, GitHubError, parseTarget } from './github.js';
 import { checkIssueStatus } from './issue.js';
+import { buildChecklist } from './checklist.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-const HELP = `ai-policy-check ${version}
+const HELP = `can-i-contribute ${version}
 
-Check whether an open source project allows AI-assisted contributions,
-and whether an issue is still free to work on.
+Before you open a pull request, check a GitHub project's AI rules,
+its contributor checklist (CLA, sign-off, branch, commit style...),
+and whether the issue is still free to work on.
 
 Usage:
-  ai-policy-check <link to a GitHub project>   e.g. https://github.com/OWNER/REPO
-  ai-policy-check <link to a GitHub issue>     also checks if the issue is free
-  ai-policy-check OWNER/REPO --issue 123       same, with the issue number
+  can-i-contribute <link to a GitHub project>   e.g. https://github.com/OWNER/REPO
+  can-i-contribute <link to a GitHub issue>     also checks if the issue is free
+  can-i-contribute OWNER/REPO --issue 123       same, with the issue number
 
 Options:
   --issue <n>        check an issue too: its labels, and whether someone is already on it
@@ -151,6 +153,16 @@ function render(result, paint) {
     lines.push(...renderAvailability(result.issue, paint));
   }
 
+  lines.push('', 'Before you open a PR:');
+  if (!result.checklist.length) {
+    lines.push(paint('dim', '  No extra rules found in the contributing files.'));
+  }
+  for (const item of result.checklist) {
+    lines.push(`  [ ] ${item.label}`);
+    const where = item.sentence ? `${item.file}: "${shorten(item.sentence, 110)}"` : `found ${item.file}`;
+    lines.push(paint('dim', `      ${where}`));
+  }
+
   const notes = result.evidence.filter((e) => NOTE_KINDS.has(e.kind));
   const shownNotes = new Set(notes.slice(0, MAX_NOTES));
   const shown = result.evidence.filter((e) => !NOTE_KINDS.has(e.kind) || shownNotes.has(e));
@@ -199,12 +211,13 @@ export async function run(
 
   const client = createClient({ token: env.GITHUB_TOKEN || env.GH_TOKEN, fetchImpl });
   try {
-    const { fullName, url, files } = await client.collectPolicyFiles(target.owner, target.repo);
+    const { fullName, url, files, ...repoInfo } = await client.collectPolicyFiles(target.owner, target.repo);
     const result = {
       repo: fullName,
       url,
       ...analyze(files),
       hasAgentInstructions: files.some((f) => isAIFile(f.path) && !/AI[_-]?POLICY/i.test(f.path)),
+      checklist: buildChecklist(files, repoInfo),
       checked: files.map((f) => f.label),
     };
     if (issueNumber !== undefined) {

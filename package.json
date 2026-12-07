@@ -1,10 +1,11 @@
 {
-  "name": "ai-policy-check",
-  "version": "0.2.0",
-  "description": "Before you open a pull request: check whether an open source project allows AI-assisted contributions, and whether the issue is still free.",
+  "name": "can-i-contribute",
+  "version": "0.3.0",
+  "description": "Before you open a pull request: check a GitHub project's AI rules, its contributor checklist (CLA, sign-off, branch, commit style), and whether the issue is still free.",
   "type": "module",
   "bin": {
-    "ai-policy-check": "bin/cli.js"
+    "ai-policy-check": "bin/cli.js",
+    "can-i-contribute": "bin/cli.js"
   },
   "files": [
     "bin",
@@ -28,16 +29,19 @@
     "pull-request",
     "cli",
     "issues",
-    "good-first-issue"
+    "good-first-issue",
+    "cla",
+    "dco",
+    "checklist"
   ],
   "author": "animatorluffy",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/animatorluffy/ai-policy-check.git"
+    "url": "git+https://github.com/animatorluffy/can-i-contribute.git"
   },
   "bugs": {
-    "url": "https://github.com/animatorluffy/ai-policy-check/issues"
+    "url": "https://github.com/animatorluffy/can-i-contribute/issues"
   },
-  "homepage": "https://github.com/animatorluffy/ai-policy-check#readme"
+  "homepage": "https://github.com/animatorluffy/can-i-contribute#readme"
 }

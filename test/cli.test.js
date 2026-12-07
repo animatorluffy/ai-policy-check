@@ -109,3 +109,16 @@ test('--issue shows whether the issue is free', async () => {
   assert.match(out.read(), /Is it free\? ! Someone offered to work on it/);
   assert.match(out.read(), /@helper offered .*"Can I work on this\?"/);
 });
+
+test('the report includes a "Before you open a PR" checklist', async () => {
+  const routes = {
+    ...banningRepo,
+    [`${API}/repos/demo/app`]: { ...banningRepo[`${API}/repos/demo/app`], default_branch: 'main' },
+    'raw://c': 'Please sign off your commits with git commit -s.\n\nPlease open pull requests against the `develop` branch.',
+  };
+  const out = capture();
+  await run(['demo/app'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl: fakeGitHub(routes) });
+  assert.match(out.read(), /Before you open a PR:/);
+  assert.match(out.read(), /\[ \] Sign off every commit/);
+  assert.match(out.read(), /\[ \] Open your PR against the `develop` branch, not `main`\./);
+});

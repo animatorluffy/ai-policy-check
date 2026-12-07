@@ -19,7 +19,7 @@ export function parseTarget(input) {
 }
 
 export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'ai-policy-check' };
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'can-i-contribute' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   async function api(path) {
@@ -35,15 +35,20 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
   }
 
   async function text(url) {
-    const res = await fetchImpl(url, { headers: { 'User-Agent': 'ai-policy-check' } });
+    const res = await fetchImpl(url, { headers: { 'User-Agent': 'can-i-contribute' } });
     if (!res.ok) throw new GitHubError(`Could not download ${url} (${res.status})`);
     return res.text();
   }
 
-  async function listWanted(owner, repo, dir, names) {
+  async function listDir(owner, repo, dir) {
     const entries = await api(`/repos/${owner}/${repo}/contents/${dir}`);
-    if (!Array.isArray(entries)) return [];
-    return entries.filter((e) => e.type === 'file' && names.includes(e.name.toLowerCase()));
+    return Array.isArray(entries) ? entries : [];
+  }
+
+  const pick = (entries, names) => entries.filter((e) => e.type === 'file' && names.includes(e.name.toLowerCase()));
+
+  async function listWanted(owner, repo, dir, names) {
+    return pick(await listDir(owner, repo, dir), names);
   }
 
   async function collectPolicyFiles(owner, repo) {
@@ -52,11 +57,16 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     const fullName = info.full_name;
 
     const found = [];
+    const listings = {};
     for (const [dir, names] of Object.entries(WANTED)) {
-      for (const entry of await listWanted(owner, repo, dir, names)) {
+      listings[dir] = await listDir(owner, repo, dir);
+      for (const entry of pick(listings[dir], names)) {
         found.push({ path: entry.path, label: entry.path, url: entry.download_url });
       }
     }
+    const rootNames = listings[''].map((e) => e.name);
+    const hasWorkflows = listings['.github'].some((e) => e.type === 'dir' && e.name === 'workflows');
+    const workflowNames = hasWorkflows ? (await listDir(owner, repo, '.github/workflows')).map((e) => e.name) : [];
 
     const owners = info.owner?.login ?? owner;
     if (repo.toLowerCase() !== '.github') {
@@ -68,7 +78,7 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     }
 
     const files = await Promise.all(found.map(async (f) => ({ ...f, text: await text(f.url) })));
-    return { fullName, url: info.html_url, files };
+    return { fullName, url: info.html_url, defaultBranch: info.default_branch, rootNames, workflowNames, files };
   }
 
   // GitHub returns at most 100 items per request, so read up to a few pages.
