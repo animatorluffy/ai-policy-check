@@ -1,7 +1,7 @@
 {
   "name": "ai-policy-check",
-  "version": "0.1.1",
-  "description": "Check whether an open source project allows AI-assisted contributions before you open a pull request.",
+  "version": "0.2.0",
+  "description": "Before you open a pull request: check whether an open source project allows AI-assisted contributions, and whether the issue is still free.",
   "type": "module",
   "bin": {
     "ai-policy-check": "bin/cli.js"
@@ -26,7 +26,9 @@
     "policy",
     "github",
     "pull-request",
-    "cli"
+    "cli",
+    "issues",
+    "good-first-issue"
   ],
   "author": "animatorluffy",
   "license": "MIT",

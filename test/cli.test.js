@@ -79,3 +79,33 @@ test('a missing repository gives a clear error and exit code 1', async () => {
   assert.equal(code, 1);
   assert.match(out.read(), /not found/);
 });
+
+test('--issue shows whether the issue is free', async () => {
+  const routes = {
+    ...banningRepo,
+    [`${API}/repos/demo/app/issues/4`]: {
+      number: 4,
+      title: 'Crash on save',
+      state: 'open',
+      labels: [],
+      assignees: [],
+      comments: 1,
+      user: { login: 'reporter', type: 'User' },
+      created_at: '2026-12-01T00:00:00Z',
+      body: 'It crashes.',
+    },
+    [`${API}/repos/demo/app/issues/4/comments?per_page=100&page=1`]: [
+      { user: { login: 'helper', type: 'User' }, created_at: '2026-12-02T00:00:00Z', body: 'Can I work on this?' },
+    ],
+  };
+  const out = capture();
+  const code = await run(['https://github.com/demo/app/issues/4'], {
+    stdout: out.stream,
+    stderr: out.stream,
+    env: {},
+    fetchImpl: fakeGitHub(routes),
+  });
+  assert.equal(code, 0);
+  assert.match(out.read(), /Is it free\? ! Someone offered to work on it/);
+  assert.match(out.read(), /@helper offered .*"Can I work on this\?"/);
+});

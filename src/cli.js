@@ -1,20 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { analyze, isAIFile } from './classify.js';
 import { createClient, GitHubError, parseTarget } from './github.js';
+import { checkIssueStatus } from './issue.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const HELP = `ai-policy-check ${version}
 
-Check whether an open source project allows AI-assisted contributions.
+Check whether an open source project allows AI-assisted contributions,
+and whether an issue is still free to work on.
 
 Usage:
-  ai-policy-check <owner/repo>              e.g. immich-app/immich
-  ai-policy-check <github url>              repo, issue or pull request link
-  ai-policy-check <owner/repo> --issue 123  also check that issue's labels
+  ai-policy-check <link to a GitHub project>   e.g. https://github.com/OWNER/REPO
+  ai-policy-check <link to a GitHub issue>     also checks if the issue is free
+  ai-policy-check OWNER/REPO --issue 123       same, with the issue number
 
 Options:
-  --issue <n>        check an issue too (beginner labels often have stricter rules)
+  --issue <n>        check an issue too: its labels, and whether someone is already on it
   --json             print the result as JSON
   --fail-on-ban      exit with code 2 when AI help looks banned
   -h, --help         show this help
@@ -69,6 +71,58 @@ function shorten(sentence, max = 160) {
   return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
 }
 
+const AVAILABILITY = {
+  free: ['green', '✓ Looks free'],
+  claimed: ['yellow', '! Someone offered to work on it'],
+  taken: ['red', '✗ Someone is already on it'],
+  closed: ['red', '✗ This issue is closed'],
+};
+
+const STALE_DAYS = 14;
+const ago = (days) => (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
+
+function renderAvailability(issue, paint) {
+  if (issue.availability === 'pull-request') {
+    return ['', paint('dim', '  This link is a pull request, not an issue, so there is nothing to claim.')];
+  }
+  const [color, label] = AVAILABILITY[issue.availability];
+  const lines = ['', `  Is it free? ${paint(color, paint('bold', label))}`];
+  const open = issue.pullRequests.filter((pr) => pr.state === 'open');
+  const merged = issue.pullRequests.filter((pr) => pr.state === 'merged');
+  const closed = issue.pullRequests.filter((pr) => pr.state === 'closed');
+
+  if (issue.assignees.length) {
+    lines.push(paint('red', `    ✗ Assigned to ${issue.assignees.map((a) => `@${a}`).join(', ')}`));
+  }
+  for (const pr of open) {
+    lines.push(paint('red', `    ✗ Open pull request #${pr.number} by @${pr.author}: "${shorten(pr.title, 70)}"`));
+  }
+  for (const claim of issue.claims) {
+    const text = `@${claim.user} offered ${ago(claim.daysAgo)}: "${claim.quote}"`;
+    if (claim.released) lines.push(paint('dim', `    • ${text} (later stepped back)`));
+    else lines.push(paint('yellow', `    ! ${text}`));
+  }
+  if (merged.length) {
+    lines.push(paint('dim', `    • Already merged: ${merged.map((pr) => `#${pr.number}`).join(', ')}. Check whether the issue still needs work.`));
+  }
+  if (closed.length) {
+    lines.push(paint('dim', `    • Closed without merging: ${closed.map((pr) => `#${pr.number}`).join(', ')}. Read why before you start.`));
+  }
+
+  const activeClaims = issue.claims.filter((c) => !c.released);
+  const oldClaims = activeClaims.length > 0 && activeClaims.every((c) => c.daysAgo >= STALE_DAYS);
+  const advice = {
+    free: 'No one is assigned, no open pull request mentions it, and no one has offered to take it. Comment before you start, so others know.',
+    claimed: oldClaims
+      ? 'That was a while ago and there is no pull request yet, so it may be free. Ask in the issue before you start.'
+      : 'Ask them in the issue whether they still plan to work on it, before you start.',
+    taken: 'Pick another issue, or ask in the issue whether help is wanted.',
+    closed: 'Pick another issue.',
+  }[issue.availability];
+  lines.push(`    ${advice}`);
+  return lines;
+}
+
 function render(result, paint) {
   const lines = [];
   const [color, label] = VERDICTS[result.verdict];
@@ -86,13 +140,15 @@ function render(result, paint) {
   if (result.issue) {
     const { number, title, labels } = result.issue;
     const beginner = labels.some((l) => BEGINNER_LABEL.test(l));
-    lines.push('', `Issue #${number}: ${title}`);
+    const kind = result.issue.availability === 'pull-request' ? 'Pull request' : 'Issue';
+    lines.push('', `${kind} #${number}: ${title}`);
     lines.push(`  labels: ${labels.length ? labels.join(', ') : '(none)'}`);
     if (beginner && (result.beginnerBan || result.verdict === 'banned')) {
       lines.push(paint('red', '  ✗ This is a beginner issue and this project bans AI on it. Fix it by hand or pick another issue.'));
     } else if (beginner) {
       lines.push(paint('yellow', '  ! This is a beginner issue. Many projects want these done by hand, so ask first.'));
     }
+    lines.push(...renderAvailability(result.issue, paint));
   }
 
   const notes = result.evidence.filter((e) => NOTE_KINDS.has(e.kind));
@@ -151,7 +207,10 @@ export async function run(
       hasAgentInstructions: files.some((f) => isAIFile(f.path) && !/AI[_-]?POLICY/i.test(f.path)),
       checked: files.map((f) => f.label),
     };
-    if (issueNumber !== undefined) result.issue = await client.getIssue(target.owner, target.repo, issueNumber);
+    if (issueNumber !== undefined) {
+      const raw = await client.getIssue(target.owner, target.repo, issueNumber);
+      result.issue = checkIssueStatus({ ...raw, repoFullName: fullName });
+    }
 
     if (options.json) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     else stdout.write(`${render(result, painter(stdout.isTTY && !env.NO_COLOR))}\n`);

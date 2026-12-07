@@ -71,10 +71,28 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     return { fullName, url: info.html_url, files };
   }
 
+  // GitHub returns at most 100 items per request, so read up to a few pages.
+  async function apiPages(path, maxPages = 3) {
+    const items = [];
+    for (let page = 1; page <= maxPages; page++) {
+      const batch = await api(`${path}?per_page=100&page=${page}`);
+      if (!Array.isArray(batch)) break;
+      items.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return items;
+  }
+
   async function getIssue(owner, repo, number) {
-    const issue = await api(`/repos/${owner}/${repo}/issues/${number}`);
-    if (!issue) throw new GitHubError(`Issue #${number} not found in ${owner}/${repo}.`);
-    return { number, title: issue.title, labels: issue.labels.map((l) => (typeof l === 'string' ? l : l.name)) };
+    const found = await api(`/repos/${owner}/${repo}/issues/${number}`);
+    if (!found) throw new GitHubError(`Issue #${number} not found in ${owner}/${repo}.`);
+    const issue = { ...found, number: found.number ?? number };
+    if (issue.pull_request) return { issue, comments: [], timeline: [] };
+    const [comments, timeline] = await Promise.all([
+      issue.comments ? apiPages(`/repos/${owner}/${repo}/issues/${number}/comments`) : [],
+      apiPages(`/repos/${owner}/${repo}/issues/${number}/timeline`),
+    ]);
+    return { issue, comments, timeline };
   }
 
   return { collectPolicyFiles, getIssue };
