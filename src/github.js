@@ -78,7 +78,26 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     }
 
     const files = await Promise.all(found.map(async (f) => ({ ...f, text: await text(f.url) })));
-    return { fullName, url: info.html_url, defaultBranch: info.default_branch, rootNames, workflowNames, files };
+    return {
+      fullName,
+      url: info.html_url,
+      defaultBranch: info.default_branch,
+      rootNames,
+      workflowNames,
+      files,
+      settings: {
+        archived: info.archived === true,
+        hasPullRequests: info.has_pull_requests !== false,
+        pullRequestPolicy: info.pull_request_creation_policy ?? null,
+        hasIssues: info.has_issues !== false,
+      },
+    };
+  }
+
+  // The 100 most recently updated closed pull requests, from anyone.
+  async function getRecentClosedPulls(owner, repo) {
+    const pulls = await api(`/repos/${owner}/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100`);
+    return Array.isArray(pulls) ? pulls : null;
   }
 
   // GitHub returns at most 100 items per request, so read up to a few pages.
@@ -105,5 +124,5 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     return { issue, comments, timeline };
   }
 
-  return { collectPolicyFiles, getIssue };
+  return { collectPolicyFiles, getIssue, getRecentClosedPulls };
 }

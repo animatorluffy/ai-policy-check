@@ -122,3 +122,49 @@ test('the report includes a "Before you open a PR" checklist', async () => {
   assert.match(out.read(), /\[ \] Sign off every commit/);
   assert.match(out.read(), /\[ \] Open your PR against the `develop` branch, not `main`\./);
 });
+
+test('a project that only lets collaborators open pull requests says so first', async () => {
+  const routes = {
+    ...banningRepo,
+    [`${API}/repos/demo/app`]: { ...banningRepo[`${API}/repos/demo/app`], pull_request_creation_policy: 'collaborators_only', has_issues: true },
+  };
+  const out = capture();
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return fakeGitHub(routes)(url);
+  };
+  await run(['demo/app'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl });
+  const text = out.read();
+  assert.match(text, /^demo\/app .*\n\nOpen to outside pull requests\? ✗ No\n {2}✗ Only collaborators/);
+  assert.match(text, /Pick another project\. You can still report problems in its issues\./);
+  assert.ok(!urls.some((url) => url.includes('/pulls?')), 'no need to read pull requests of a blocked project');
+});
+
+test('an open project shows how many outside pull requests were merged', async () => {
+  const NOW = Date.parse('2026-12-08T12:00:00Z');
+  const day = 24 * 60 * 60 * 1000;
+  const pull = (merged) => ({
+    author_association: 'CONTRIBUTOR',
+    user: { login: 'someone', type: 'User' },
+    created_at: new Date(NOW - 5 * day).toISOString(),
+    merged_at: merged ? new Date(NOW - 2 * day).toISOString() : null,
+  });
+  const routes = {
+    ...banningRepo,
+    [`${API}/repos/demo/app/pulls?state=closed&sort=updated&direction=desc&per_page=100`]: [
+      ...Array.from({ length: 6 }, () => pull(true)),
+      pull(false),
+      pull(false),
+    ],
+  };
+  const out = capture();
+  await run(['demo/app', '--json'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl: fakeGitHub(routes), now: NOW });
+  const result = JSON.parse(out.read());
+  assert.equal(result.outsidePullRequests.answer, 'yes');
+  assert.equal(result.outsidePullRequests.stats.merged, 6);
+
+  const text = capture();
+  await run(['demo/app'], { stdout: text.stream, stderr: text.stream, env: {}, fetchImpl: fakeGitHub(routes), now: NOW });
+  assert.match(text.read(), /Open to outside pull requests\? ✓ Yes\n {2}✓ Merged 6 of the last 8 closed pull requests from outside contributors \(75%\)\n {2}• The last one was merged 2 days ago\. Merged ones usually took 3 days\./);
+});

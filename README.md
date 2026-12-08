@@ -1,16 +1,17 @@
 # can-i-contribute
 
-Before you spend time on a pull request (PR: a change you send to someone else's project on GitHub), check three things:
+Before you spend time on a pull request (PR: a change you send to someone else's project on GitHub), check four things:
 
-1. **Does this project allow AI-assisted contributions?** Some projects welcome AI help, some ask you to say that you used it, and some ban it, sometimes only on `good first issue` issues (easy issues kept for people new to the project).
-2. **Is the issue still free?** Or has someone already been assigned, opened a pull request, or said they would fix it?
-3. **What else does the project expect?** For example: sign a CLA (a legal form that lets the project use your code), sign off your commits, open the PR against a different branch, use a commit message style, or discuss the change first.
+1. **Will this project even take your pull request?** Some projects only let their own team open pull requests, and some rarely merge work from outsiders.
+2. **Does this project allow AI-assisted contributions?** Some projects welcome AI help, some ask you to say that you used it, and some ban it, sometimes only on `good first issue` issues (easy issues kept for people new to the project).
+3. **Is the issue still free?** Or has someone already been assigned, opened a pull request, or said they would fix it?
+4. **What else does the project expect?** For example: sign a CLA (a legal form that lets the project use your code), sign off your commits, open the PR against a different branch, use a commit message style, or discuss the change first.
 
-These rules are spread across files like `CONTRIBUTING.md`, `AI_POLICY.md` and the pull request template, and offers to fix an issue are buried in its comments. `can-i-contribute` reads all of that for you and shows the exact sentences it based its answer on.
+This information is spread across the project's settings, its recent pull requests, files like `CONTRIBUTING.md`, `AI_POLICY.md` and the pull request template, and the comments on each issue. `can-i-contribute` reads all of that for you and shows the exact sentences it based its answer on.
 
 It only **reads** from GitHub. It never comments, changes or opens anything.
 
-> This package used to be called `ai-policy-check`. That old package still runs, but it is no longer updated and does not have the checklist, so use `can-i-contribute`.
+> This package used to be called `ai-policy-check`. That old package still runs, but it is no longer updated and is missing the newer checks, so use `can-i-contribute`.
 
 ## How to use it
 
@@ -24,7 +25,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 npx can-i-contribute <paste the link here>
 ```
 
-- A **project** link looks like `https://github.com/OWNER/REPO`. You get the project's AI rules and its checklist.
+- A **project** link looks like `https://github.com/OWNER/REPO`. You find out whether it takes outside pull requests, its AI rules, and its checklist.
 - An **issue** link looks like `https://github.com/OWNER/REPO/issues/123`. You also find out whether that issue is free.
 
 `npx` downloads the tool and runs it in one step. The first time, it asks `Ok to proceed? (y)`. Type `y` and press Enter.
@@ -39,6 +40,10 @@ This is what `npx can-i-contribute https://github.com/example-org/notes-app/issu
 
 ```text
 example-org/notes-app  https://github.com/example-org/notes-app
+
+Open to outside pull requests? ✓ Yes
+  ✓ Merged 10 of the last 12 closed pull requests from outside contributors (83%)
+  • The last one was merged 2 days ago. Merged ones usually took 4 days.
 
 Verdict: AI help looks allowed, with limits
   ! Some kinds of AI use are limited (see the ! lines below)
@@ -74,6 +79,19 @@ Why:
 - **Why** lists the exact sentences the AI verdict is based on, so you can check them yourself.
 
 ## What the answers mean
+
+**Open to outside pull requests?** This comes first, because if the answer is no, nothing else matters.
+
+| Answer | Meaning |
+| --- | --- |
+| **✓ Yes** | Half or more of the recently closed pull requests from outside contributors (people not on the project's team) were merged. |
+| **! Yes, but many are not merged** | Between 20% and 49% were merged. Ask in the issue before you start. |
+| **! Yes, but they rarely merge them** | Fewer than 20% were merged. Your work may never be merged, so consider another project. |
+| **! Yes, but nothing from outsiders was merged lately** | Nothing from outsiders was merged in the last 90 days. The project may not be reviewing outside work right now. |
+| **• Yes, but there is too little recent history to judge** | Fewer than 5 recent pull requests came from outsiders. |
+| **✗ No** | Only the project's team can open pull requests, pull requests are turned off, or the project is archived (read-only). Pick another project. |
+
+It looks at the 100 pull requests that were closed most recently, keeps the ones from outside contributors, and leaves out bots. "Usually took" is the middle value of how long the merged ones took, from opening to merging. Treat the percentage as a rough guide: pull requests that their authors closed themselves also count as not merged.
 
 **Verdict** (the project's AI rules):
 
@@ -132,7 +150,7 @@ If the issue has a beginner label (like `good first issue`), it also tells you w
 
 ## Checking many projects (GitHub token)
 
-Without logging in, GitHub allows 60 requests an hour. One check uses about 6 requests, or about 9 when you also check an issue, so you can do about 6 to 10 checks an hour. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
+Without logging in, GitHub allows 60 requests an hour. One check uses about 7 requests, or about 10 when you also check an issue, so you can do about 6 to 8 checks an hour. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
 
 A **token** is like a password that lets a program read GitHub as you, with a much higher limit (5,000 requests an hour). Set it in the `GITHUB_TOKEN` environment variable before you run `can-i-contribute`.
 
@@ -152,6 +170,7 @@ The variable only lasts until you close that terminal window. The token is only 
 
 ## Files it reads
 
+- The project's settings (whether outsiders can open pull requests) and its 100 most recently closed pull requests.
 - In the repository: `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `AI_POLICY.md`, and the same names under `.github/` and `docs/`, plus `.github/copilot-instructions.md` and the pull request template.
 - In the organization's `.github` repository: `AI_POLICY.md`, and `CONTRIBUTING.md` when the repository has none.
 - The names (not the contents) of the files at the top of the repository and in `.github/workflows`, to spot CLA and DCO bots, `CLA.md`, `DCO` and `.changeset`.
@@ -159,7 +178,7 @@ The variable only lasts until you close that terminal window. The token is only 
 
 ## Limits
 
-This is an automatic guess based on keywords and sentence patterns, so it can be wrong. It can miss rules written in unusual words, rules on a website, or rules in other languages. It can also miss offers to fix an issue that are worded unusually, or that were made somewhere else, like a chat server, and checklist rules that live only in a project's website or wiki. **Always read the policy yourself before opening a PR.** If it gets a project wrong, please [open an issue](https://github.com/animatorluffy/can-i-contribute/issues) with the repository name.
+This is an automatic guess based on keywords and sentence patterns, so it can be wrong. It can miss rules written in unusual words, rules on a website, or rules in other languages. It can also miss offers to fix an issue that are worded unusually, or that were made somewhere else, like a chat server, and checklist rules that live only in a project's website or wiki. The merge numbers only show recent history, and a project's habits can change. **Always read the policy yourself before opening a PR.** If it gets a project wrong, please [open an issue](https://github.com/animatorluffy/can-i-contribute/issues) with the repository name.
 
 ## License
 

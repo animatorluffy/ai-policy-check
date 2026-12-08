@@ -3,14 +3,16 @@ import { analyze, isAIFile } from './classify.js';
 import { createClient, GitHubError, parseTarget } from './github.js';
 import { checkIssueStatus } from './issue.js';
 import { buildChecklist } from './checklist.js';
+import { blockedReason, openness, outsideMergeStats } from './activity.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const HELP = `can-i-contribute ${version}
 
-Before you open a pull request, check a GitHub project's AI rules,
-its contributor checklist (CLA, sign-off, branch, commit style...),
-and whether the issue is still free to work on.
+Before you open a pull request, check whether a GitHub project takes
+pull requests from outsiders (and merges them), its AI rules, its
+contributor checklist (CLA, sign-off, branch, commit style...), and
+whether the issue is still free to work on.
 
 Usage:
   can-i-contribute <link to a GitHub project>   e.g. https://github.com/OWNER/REPO
@@ -82,6 +84,56 @@ const AVAILABILITY = {
 
 const STALE_DAYS = 14;
 const ago = (days) => (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
+const took = (days) => (days === 0 ? 'less than a day' : days === 1 ? '1 day' : `${days} days`);
+
+const OPENNESS = {
+  blocked: ['red', '✗ No'],
+  yes: ['green', '✓ Yes'],
+  some: ['yellow', '! Yes, but many are not merged'],
+  rarely: ['red', '! Yes, but they rarely merge them'],
+  stale: ['red', '! Yes, but nothing from outsiders was merged lately'],
+  unknown: ['dim', '• Yes, but there is too little recent history to judge'],
+};
+
+const BLOCKED_TEXT = {
+  archived: 'This project is archived (read-only), so nobody can open pull requests.',
+  'pull-requests-off': 'Pull requests are turned off for this project.',
+  'collaborators-only': 'Only collaborators (people on the project team) can open pull requests here.',
+};
+
+function renderOpenness(open, paint) {
+  const [color, label] = OPENNESS[open.answer];
+  const lines = [`Open to outside pull requests? ${paint(color, paint('bold', label))}`];
+  if (open.answer === 'blocked') {
+    lines.push(paint('red', `  ✗ ${BLOCKED_TEXT[open.reason]}`));
+    const issues = open.settings.hasIssues && open.reason !== 'archived' ? ' You can still report problems in its issues.' : '';
+    lines.push(`  Pick another project.${issues}`);
+    return lines;
+  }
+  const stats = open.stats;
+  if (!stats) {
+    lines.push(paint('dim', '  Could not read its recent pull requests.'));
+    return lines;
+  }
+  if (stats.closed === 0) {
+    lines.push(paint('dim', '  None of its 100 most recently closed pull requests came from outsiders.'));
+    return lines;
+  }
+  const percent = Math.round(stats.rate * 100);
+  const mark = open.answer === 'yes' ? paint('green', '✓') : open.answer === 'unknown' ? paint('dim', '•') : paint('yellow', '!');
+  lines.push(`  ${mark} Merged ${stats.merged} of the last ${stats.closed} closed pull requests from outside contributors (${percent}%)`);
+  if (stats.lastMergedDaysAgo !== null) {
+    const typical = stats.medianDaysToMerge !== null ? ` Merged ones usually took ${took(stats.medianDaysToMerge)}.` : '';
+    lines.push(paint('dim', `  • The last one was merged ${ago(stats.lastMergedDaysAgo)}.${typical}`));
+  }
+  const advice = {
+    some: 'Ask in the issue before you start, so your work is more likely to be merged.',
+    rarely: 'Your pull request may never be merged. Consider another project, or ask first.',
+    stale: 'The project may not be reviewing outside work right now. Consider another project, or ask first.',
+  }[open.answer];
+  if (advice) lines.push(`  ${advice}`);
+  return lines;
+}
 
 function renderAvailability(issue, paint) {
   if (issue.availability === 'pull-request') {
@@ -129,6 +181,7 @@ function render(result, paint) {
   const lines = [];
   const [color, label] = VERDICTS[result.verdict];
   lines.push(`${paint('bold', result.repo)}  ${paint('dim', result.url)}`, '');
+  if (result.outsidePullRequests) lines.push(...renderOpenness(result.outsidePullRequests, paint), '');
   lines.push(`Verdict: ${paint(color, paint('bold', label))}`);
   if (result.beginnerBan) lines.push(paint('red', '  ✗ AI is not allowed on "good first issue" / beginner issues'));
   if (result.limits) lines.push(paint('yellow', '  ! Some kinds of AI use are limited (see the ! lines below)'));
@@ -186,7 +239,7 @@ function render(result, paint) {
 
 export async function run(
   argv,
-  { stdout = process.stdout, stderr = process.stderr, env = process.env, fetchImpl = globalThis.fetch } = {},
+  { stdout = process.stdout, stderr = process.stderr, env = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {},
 ) {
   const options = parseArgs(argv);
   if (options.version) {
@@ -211,10 +264,13 @@ export async function run(
 
   const client = createClient({ token: env.GITHUB_TOKEN || env.GH_TOKEN, fetchImpl });
   try {
-    const { fullName, url, files, ...repoInfo } = await client.collectPolicyFiles(target.owner, target.repo);
+    const { fullName, url, files, settings, ...repoInfo } = await client.collectPolicyFiles(target.owner, target.repo);
+    const blocked = blockedReason(settings);
+    const stats = blocked ? null : outsideMergeStats(await client.getRecentClosedPulls(target.owner, target.repo), now);
     const result = {
       repo: fullName,
       url,
+      outsidePullRequests: { ...openness({ settings, stats }), settings, stats },
       ...analyze(files),
       hasAgentInstructions: files.some((f) => isAIFile(f.path) && !/AI[_-]?POLICY/i.test(f.path)),
       checklist: buildChecklist(files, repoInfo),
