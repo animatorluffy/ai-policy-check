@@ -1,14 +1,16 @@
 # can-i-contribute
 
-Before you spend time on a pull request, check three things:
+Before you spend time on a pull request (PR: a change you send to someone else's project on GitHub), check three things:
 
-1. **Does this project allow AI-assisted contributions?** Some projects welcome AI help, some ask you to say that you used it, and some ban it, sometimes only on `good first issue` issues.
+1. **Does this project allow AI-assisted contributions?** Some projects welcome AI help, some ask you to say that you used it, and some ban it, sometimes only on `good first issue` issues (easy issues kept for people new to the project).
 2. **Is the issue still free?** Or has someone already been assigned, opened a pull request, or said they would fix it?
-3. **What else does the project expect?** For example: sign a CLA, sign off your commits, open the PR against a different branch, use a commit message style, or discuss the change first.
+3. **What else does the project expect?** For example: sign a CLA (a legal form that lets the project use your code), sign off your commits, open the PR against a different branch, use a commit message style, or discuss the change first.
 
 These rules are spread across files like `CONTRIBUTING.md`, `AI_POLICY.md` and the pull request template, and offers to fix an issue are buried in its comments. `can-i-contribute` reads all of that for you and shows the exact sentences it based its answer on.
 
-> This package used to be called `ai-policy-check`. The old command name still works.
+It only **reads** from GitHub. It never comments, changes or opens anything.
+
+> This package used to be called `ai-policy-check`. That old package still runs, but it is no longer updated and does not have the checklist, so use `can-i-contribute`.
 
 ## How to use it
 
@@ -25,15 +27,15 @@ npx can-i-contribute <paste the link here>
 - A **project** link looks like `https://github.com/OWNER/REPO`. You get the project's AI rules and its checklist.
 - An **issue** link looks like `https://github.com/OWNER/REPO/issues/123`. You also find out whether that issue is free.
 
-The first time, npx asks `Ok to proceed? (y)`. Type `y` and press Enter.
+`npx` downloads the tool and runs it in one step. The first time, it asks `Ok to proceed? (y)`. Type `y` and press Enter.
 
-You can also type the short name instead of the link: `npx can-i-contribute OWNER/REPO`, or `npx can-i-contribute OWNER/REPO --issue 123` for an issue.
+> **Windows PowerShell:** if you see *"running scripts is disabled on this system"*, type `npx.cmd` instead of `npx`. It is the same tool, started in a way PowerShell allows.
 
-> **Windows PowerShell:** if you see *"running scripts is disabled on this system"*, type `npx.cmd` instead of `npx`.
+You can also type just the part after `github.com/` instead of the whole link. For `https://github.com/OWNER/REPO` that is `npx can-i-contribute OWNER/REPO`, and for an issue `npx can-i-contribute OWNER/REPO --issue 123`.
 
 ## Example
 
-This is what you might see for an issue in a project called `example-org/notes-app`:
+This is what `npx can-i-contribute https://github.com/example-org/notes-app/issues/123` might show (the project is made up):
 
 ```text
 example-org/notes-app  https://github.com/example-org/notes-app
@@ -64,19 +66,31 @@ Why:
     • "Mention in your pull request if AI helped."
 ```
 
+**How to read it:**
+
+- `✓` is good news, `!` means "be careful or ask first", and `✗` means "no" or "stop".
+- `•` lines are things to remember, like saying in your PR that AI helped.
+- `[ ]` lines are a checklist to tick off before you open your pull request. The grey line under each one shows where the rule was found.
+- **Why** lists the exact sentences the AI verdict is based on, so you can check them yourself.
+
 ## What the answers mean
 
 **Verdict** (the project's AI rules):
 
 | Verdict | Meaning |
 | --- | --- |
-| **BANNED** | The rules say not to send AI-generated contributions. |
-| **allowed, with limits** | AI help is allowed, but some uses are not (for example on beginner issues, or large unreviewed changes). |
-| **allowed** | The rules say AI help is fine. |
-| **unclear** | AI is mentioned, but no clear rule was found. Ask the maintainers. |
-| **no policy** | No AI rules were found. Ask the maintainers if you are unsure. |
+| **AI help looks BANNED** | The rules say not to send AI-generated contributions. |
+| **AI help looks allowed, with limits** | AI help is allowed, but some uses are not (for example on beginner issues, or large unreviewed changes). |
+| **AI help looks allowed** | The rules say AI help is fine. |
+| **AI is mentioned, but no clear rule was found** | Ask the maintainers before you use AI help. |
+| **No AI policy found** | No AI rules were found. Ask the maintainers if you are unsure. |
 
-It also tells you when a project asks you to **say in your PR that AI helped**, and when it says you must **understand and be able to explain** your change.
+Lines that can appear under the verdict:
+
+- **Say in your PR that AI helped:** the project wants you to mention AI help in your pull request.
+- **You must understand and be able to explain your change:** reviewers may ask you about it, so do not send code you cannot explain.
+- **AI is not allowed on "good first issue" / beginner issues:** those issues are kept for people learning to contribute by hand.
+- **It has instructions for AI coding tools (like AGENTS.md):** the project expects AI tools to be used, but has no written rule for contributors. Ask in the issue first.
 
 **Is it free?** (only when you give an issue):
 
@@ -87,18 +101,20 @@ It also tells you when a project asks you to **say in your PR that AI helped**, 
 | **✗ Someone is already on it** | Someone is assigned, or there is an open pull request for it. Pick another issue. |
 | **✗ This issue is closed** | Pick another issue. |
 
+If the issue has a beginner label (like `good first issue`), it also tells you whether the project bans AI help on it. If you paste a pull request link instead of an issue link, it says so, because there is nothing to claim.
+
 **Before you open a PR** (the project's other rules, as a checklist):
 
 | Item | Found from |
 | --- | --- |
 | Sign the CLA (Contributor License Agreement) | The contributing files, or a CLA bot or file in the project |
-| Sign off every commit (`git commit -s`) | Mentions of "Signed-off-by" or the DCO, or a DCO bot |
-| Open your PR against another branch | A sentence like "open pull requests against the `dev` branch", when that is not the project's main branch |
-| Use the commit message style | Mentions of Conventional Commits or a commit message format |
+| Sign off every commit (`git commit -s`) | Mentions of "Signed-off-by" or the DCO (Developer Certificate of Origin, a promise that you wrote the code), or a DCO bot |
+| Open your PR against another branch | A sentence like "open pull requests against the `dev` branch", when that is not the project's default branch (usually `main`) |
+| Use the commit message style | Mentions of Conventional Commits (messages like `fix: short description`) or another commit message format |
 | Discuss first | Sentences like "open an issue first" or "before working on a significant change" |
 | Write in your own words | Projects that want issue and PR text written by you |
 | Link the issue | Sentences like "link the issue in your PR with `Fixes #123`" |
-| Add a changelog entry | Rules about changelog entries or changesets, or a `.changeset` folder |
+| Add a changelog entry | Rules about changelog entries or changesets (small files that describe your change for the release notes), or a `.changeset` folder |
 | Test your change | Rules about adding tests or describing how you tested |
 | Fill in the PR template | A pull request template in the project |
 
@@ -109,14 +125,18 @@ It also tells you when a project asks you to **say in your PR that AI helped**, 
 | Option | What it does |
 | --- | --- |
 | `--issue <n>` | Also check an issue: its labels, and whether someone is already working on it. |
-| `--json` | Print the full result as JSON. |
-| `--fail-on-ban` | Exit with code 2 when AI looks banned (handy in scripts). |
+| `--json` | Print the full result as JSON (a format other programs can read) instead of text. |
+| `--fail-on-ban` | End with exit code 2 when AI help looks banned, so a script can stop. You only need this if you use the tool inside another program. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show the version. |
 
-## GitHub rate limit
+## Checking many projects (GitHub token)
 
-Without a token, GitHub allows 60 requests an hour. One check uses about 6 requests, or about 9 when you also check an issue. To raise the limit, set `GITHUB_TOKEN`. If you use the GitHub CLI:
+Without logging in, GitHub allows 60 requests an hour. One check uses about 6 requests, or about 9 when you also check an issue, so you can do about 6 to 10 checks an hour. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
+
+A **token** is like a password that lets a program read GitHub as you, with a much higher limit (5,000 requests an hour). Set it in the `GITHUB_TOKEN` environment variable before you run `can-i-contribute`.
+
+**If you use the GitHub CLI (`gh`)**, it can give you its token:
 
 ```powershell
 $env:GITHUB_TOKEN = gh auth token   # PowerShell
@@ -126,7 +146,9 @@ $env:GITHUB_TOKEN = gh auth token   # PowerShell
 export GITHUB_TOKEN=$(gh auth token)   # bash / zsh
 ```
 
-The token is only sent to `api.github.com`.
+**Otherwise**, create one on GitHub: go to *Settings → Developer settings → Personal access tokens → Fine-grained tokens* ([direct link](https://github.com/settings/personal-access-tokens)), click **Generate new token**, and under *Repository access* choose **Public repositories**. Then set it the same way, for example `$env:GITHUB_TOKEN = "paste-your-token-here"` in PowerShell. Keep it secret, like a password.
+
+The variable only lasts until you close that terminal window. The token is only sent to `api.github.com`.
 
 ## Files it reads
 
@@ -137,7 +159,7 @@ The token is only sent to `api.github.com`.
 
 ## Limits
 
-This is an automatic guess based on keywords and sentence patterns, not a lawyer. It can miss rules written in unusual words, rules on a website, or rules in other languages. It can also miss offers to fix an issue that are worded unusually, or that were made somewhere else, like a chat server, and checklist rules that live only in a project's website or wiki. **Always read the policy yourself before opening a PR.** If it gets a project wrong, please open an issue with the repository name.
+This is an automatic guess based on keywords and sentence patterns, so it can be wrong. It can miss rules written in unusual words, rules on a website, or rules in other languages. It can also miss offers to fix an issue that are worded unusually, or that were made somewhere else, like a chat server, and checklist rules that live only in a project's website or wiki. **Always read the policy yourself before opening a PR.** If it gets a project wrong, please [open an issue](https://github.com/animatorluffy/can-i-contribute/issues) with the repository name.
 
 ## License
 
