@@ -4,6 +4,7 @@ import { createClient, GitHubError, parseTarget } from './github.js';
 import { checkIssueStatus } from './issue.js';
 import { buildChecklist } from './checklist.js';
 import { blockedReason, openness, outsideMergeStats } from './activity.js';
+import { findFreeIssues } from './find.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -18,9 +19,16 @@ Usage:
   can-i-contribute <link to a GitHub project>   e.g. https://github.com/OWNER/REPO
   can-i-contribute <link to a GitHub issue>     also checks if the issue is free
   can-i-contribute OWNER/REPO --issue 123       same, with the issue number
+  can-i-contribute OWNER/REPO --find            list open issues nobody is working on yet
 
 Options:
   --issue <n>        check an issue too: its labels, and whether someone is already on it
+  --find             list free issues: no one assigned, no open pull request,
+                     no one who offered to fix it (skipped if AI is banned
+                     or the project takes no outside pull requests)
+  --limit <n>        with --find: how many free issues to list (default 10,
+                     or 5 without GITHUB_TOKEN)
+  --label <name>     with --find: only issues with this label, e.g. "help wanted"
   --json             print the result as JSON
   --fail-on-ban      exit with code 2 when AI help looks banned
   -h, --help         show this help
@@ -58,6 +66,11 @@ export function parseArgs(argv) {
     else if (arg === '--fail-on-ban') options.failOnBan = true;
     else if (arg === '-h' || arg === '--help') options.help = true;
     else if (arg === '-v' || arg === '--version') options.version = true;
+    else if (arg === '--find') options.find = true;
+    else if (arg === '--limit') options.limit = Number(argv[++i]);
+    else if (arg.startsWith('--limit=')) options.limit = Number(arg.slice('--limit='.length));
+    else if (arg === '--label') options.label = argv[++i];
+    else if (arg.startsWith('--label=')) options.label = arg.slice('--label='.length);
     else if (arg === '--issue') options.issue = Number(argv[++i]);
     else if (arg.startsWith('--issue=')) options.issue = Number(arg.slice('--issue='.length));
     else rest.push(arg);
@@ -177,6 +190,57 @@ function renderAvailability(issue, paint) {
   return lines;
 }
 
+const FIND_STOP = {
+  blocked: 'Not searching for issues: this project does not take outside pull requests.',
+  banned: 'Not searching for issues: this project looks like it bans AI help.',
+};
+
+function renderFind(result, paint) {
+  const lines = [`${paint('bold', result.repo)}  ${paint('dim', result.url)}`, ''];
+  const open = result.outsidePullRequests;
+  if (open) lines.push(...renderOpenness(open, paint));
+  const [color, label] = VERDICTS[result.verdict];
+  lines.push(`AI rules: ${paint(color, paint('bold', label))}`);
+  if (result.beginnerBan) lines.push(paint('red', '  ✗ AI is not allowed on beginner issues, so those are left out'));
+  lines.push('');
+  const find = result.find;
+  if (find.stopped) {
+    lines.push(paint('red', FIND_STOP[find.stopped]), 'Pick another project.');
+    return lines.join('\n');
+  }
+  const scope = find.label ? ` with the label "${find.label}"` : '';
+  if (!find.free.length) {
+    lines.push(paint('yellow', `No free issues found${scope}.`));
+  } else {
+    lines.push(paint('bold', `Free issues${scope}:`));
+    for (const issue of find.free) {
+      const star = issue.helpWanted ? paint('green', '★') : ' ';
+      lines.push(`  ${star} #${issue.number}  ${shorten(issue.title, 80)}`);
+      const labels = issue.labels.length ? issue.labels.join(', ') : 'no labels';
+      const updated = issue.updatedDaysAgo === null ? '' : `, updated ${ago(issue.updatedDaysAgo)}`;
+      const talk = issue.comments === 1 ? '1 comment' : `${issue.comments} comments`;
+      lines.push(paint('dim', `      ${labels}; ${talk}${updated}`));
+      lines.push(paint('dim', `      ${issue.url}`));
+    }
+  }
+  const s = find.skipped;
+  const parts = [
+    [s.assigned, 'assigned'],
+    [s.taken, 'with an open pull request'],
+    [s.claimed, 'someone offered to fix'],
+    [s.label, 'labelled wontfix, duplicate, question or similar'],
+    [s.beginner, 'beginner issues (AI not allowed)'],
+  ].filter(([n]) => n > 0).map(([n, why]) => `${n} ${why}`);
+  lines.push('');
+  lines.push(paint('dim', `Looked at ${find.openIssues} recently active open issues and checked ${find.checked} closely.`));
+  if (parts.length) lines.push(paint('dim', `Left out: ${parts.join('; ')}.`));
+  if (find.unchecked > 0) lines.push(paint('dim', `${find.unchecked} more not checked. Raise --limit to see more.`));
+  if (find.free.some((i) => i.helpWanted)) lines.push(paint('dim', '★ = the maintainers asked for help (help wanted, good first issue...).'));
+  lines.push('', 'Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.');
+  lines.push(paint('dim', 'Comment on the issue before you start, so others know you are on it.'));
+  return lines.join('\n');
+}
+
 function render(result, paint) {
   const lines = [];
   const [color, label] = VERDICTS[result.verdict];
@@ -257,12 +321,21 @@ export async function run(
     return 1;
   }
   const issueNumber = options.issue ?? target.issue;
+  if (options.find && issueNumber !== undefined) {
+    stderr.write('--find looks for issues in a whole project. Give a project link, not an issue.\n');
+    return 1;
+  }
+  if (options.limit !== undefined && !(Number.isInteger(options.limit) && options.limit > 0)) {
+    stderr.write('--limit needs a positive number, for example --limit 5\n');
+    return 1;
+  }
   if (issueNumber !== undefined && !Number.isInteger(issueNumber)) {
     stderr.write('--issue needs a number, for example --issue 123\n');
     return 1;
   }
 
-  const client = createClient({ token: env.GITHUB_TOKEN || env.GH_TOKEN, fetchImpl });
+  const token = env.GITHUB_TOKEN || env.GH_TOKEN;
+  const client = createClient({ token, fetchImpl });
   try {
     const { fullName, url, files, settings, ...repoInfo } = await client.collectPolicyFiles(target.owner, target.repo);
     const blocked = blockedReason(settings);
@@ -281,8 +354,26 @@ export async function run(
       result.issue = checkIssueStatus({ ...raw, repoFullName: fullName });
     }
 
+    if (options.find) {
+      const stopped = blocked ? 'blocked' : result.verdict === 'banned' ? 'banned' : null;
+      result.find = stopped
+        ? { stopped }
+        : {
+            label: options.label ?? null,
+            ...(await findFreeIssues(client, target.owner, target.repo, {
+              repoFullName: fullName,
+              limit: options.limit ?? (token ? 10 : 5),
+              label: options.label,
+              skipBeginner: result.beginnerBan,
+              now,
+            })),
+          };
+    }
+
+    const paint = painter(stdout.isTTY && !env.NO_COLOR);
     if (options.json) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    else stdout.write(`${render(result, painter(stdout.isTTY && !env.NO_COLOR))}\n`);
+    else if (options.find) stdout.write(`${renderFind(result, paint)}\n`);
+    else stdout.write(`${render(result, paint)}\n`);
 
     return options.failOnBan && result.verdict === 'banned' ? 2 : 0;
   } catch (error) {

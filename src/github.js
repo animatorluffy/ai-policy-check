@@ -115,14 +115,25 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
   async function getIssue(owner, repo, number) {
     const found = await api(`/repos/${owner}/${repo}/issues/${number}`);
     if (!found) throw new GitHubError(`Issue #${number} not found in ${owner}/${repo}.`);
-    const issue = { ...found, number: found.number ?? number };
+    return getIssueDetails(owner, repo, { ...found, number: found.number ?? number });
+  }
+
+  // Comments and timeline (linked pull requests) for an issue already fetched.
+  async function getIssueDetails(owner, repo, issue) {
     if (issue.pull_request) return { issue, comments: [], timeline: [] };
     const [comments, timeline] = await Promise.all([
-      issue.comments ? apiPages(`/repos/${owner}/${repo}/issues/${number}/comments`) : [],
-      apiPages(`/repos/${owner}/${repo}/issues/${number}/timeline`),
+      issue.comments ? apiPages(`/repos/${owner}/${repo}/issues/${issue.number}/comments`) : [],
+      apiPages(`/repos/${owner}/${repo}/issues/${issue.number}/timeline`),
     ]);
     return { issue, comments, timeline };
   }
 
-  return { collectPolicyFiles, getIssue, getRecentClosedPulls };
+  // The 100 most recently updated open issues (GitHub mixes pull requests in).
+  async function listOpenIssues(owner, repo, { label } = {}) {
+    const filter = label ? `&labels=${encodeURIComponent(label)}` : '';
+    const issues = await api(`/repos/${owner}/${repo}/issues?state=open&sort=updated&direction=desc&per_page=100${filter}`);
+    return Array.isArray(issues) ? issues : [];
+  }
+
+  return { collectPolicyFiles, getIssue, getIssueDetails, getRecentClosedPulls, listOpenIssues };
 }

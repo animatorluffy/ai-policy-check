@@ -1,6 +1,6 @@
 # can-i-contribute
 
-Before you spend time on a pull request (PR: a change you send to someone else's project on GitHub), check four things:
+Before you spend time on a pull request (PR: a change you send to someone else's project on GitHub), check four things, or let it **find free issues** for you:
 
 1. **Will this project even take your pull request?** Some projects only let their own team open pull requests, and some rarely merge work from outsiders.
 2. **Does this project allow AI-assisted contributions?** Some projects welcome AI help, some ask you to say that you used it, and some ban it, sometimes only on `good first issue` issues (easy issues kept for people new to the project).
@@ -31,6 +31,8 @@ npx can-i-contribute <paste the link here>
 `npx` downloads the tool and runs it in one step. The first time, it asks `Ok to proceed? (y)`. Type `y` and press Enter.
 
 > **Windows PowerShell:** if you see *"running scripts is disabled on this system"*, type `npx.cmd` instead of `npx`. It is the same tool, started in a way PowerShell allows.
+
+- Add **`--find`** to a project link to get a list of open issues nobody is working on yet (see [Find free issues](#find-free-issues)).
 
 You can also type just the part after `github.com/` instead of the whole link. For `https://github.com/OWNER/REPO` that is `npx can-i-contribute OWNER/REPO`, and for an issue `npx can-i-contribute OWNER/REPO --issue 123`.
 
@@ -77,6 +79,47 @@ Why:
 - `•` lines are things to remember, like saying in your PR that AI helped.
 - `[ ]` lines are a checklist to tick off before you open your pull request. The grey line under each one shows where the rule was found.
 - **Why** lists the exact sentences the AI verdict is based on, so you can check them yourself.
+
+## Find free issues
+
+Looking for something to work on? Give a project and add `--find`:
+
+```sh
+npx can-i-contribute OWNER/REPO --find
+```
+
+It lists open issues where no one is assigned, no open pull request mentions the issue, and no one has offered to fix it. For example (the project is made up):
+
+```text
+example-org/notes-app  https://github.com/example-org/notes-app
+
+Open to outside pull requests? ✓ Yes
+  ✓ Merged 10 of the last 12 closed pull requests from outside contributors (83%)
+  • The last one was merged 2 days ago. Merged ones usually took 4 days.
+AI rules: AI help looks allowed, with limits
+
+Free issues:
+  ★ #142  Dark mode: code blocks are unreadable
+      bug, help wanted; 2 comments, updated 3 days ago
+      https://github.com/example-org/notes-app/issues/142
+    #118  Search ignores accented letters
+      bug; 0 comments, updated 9 days ago
+      https://github.com/example-org/notes-app/issues/118
+
+Looked at 64 recently active open issues and checked 6 closely.
+Left out: 3 assigned; 1 with an open pull request; 2 someone offered to fix.
+★ = the maintainers asked for help (help wanted, good first issue...).
+
+Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.
+```
+
+- Issues labelled `help wanted`, `good first issue` and similar come first, marked with ★.
+- Issues labelled `wontfix`, `duplicate`, `question`, `needs triage` and similar are left out, because they are not waiting for a fix.
+- If the project bans AI help on beginner issues, those are left out too.
+- It does not search at all when the project takes no outside pull requests or bans AI help.
+- It lists 10 free issues (5 without a GitHub token). Change that with `--limit`, and look only at one label with `--label "help wanted"`.
+
+It looks at the 100 most recently active open issues and checks them one by one, so a project with many old issues can have free ones it does not reach. Always run the full check on the issue you pick, and comment on the issue before you start.
 
 ## What the answers mean
 
@@ -143,6 +186,9 @@ If the issue has a beginner label (like `good first issue`), it also tells you w
 | Option | What it does |
 | --- | --- |
 | `--issue <n>` | Also check an issue: its labels, and whether someone is already working on it. |
+| `--find` | List open issues nobody is working on yet, instead of the full report. |
+| `--limit <n>` | With `--find`: how many free issues to list (default 10, or 5 without a token). |
+| `--label <name>` | With `--find`: only look at issues with this label, for example `--label "help wanted"`. |
 | `--json` | Print the full result as JSON (a format other programs can read) instead of text. |
 | `--fail-on-ban` | End with exit code 2 when AI help looks banned, so a script can stop. You only need this if you use the tool inside another program. |
 | `-h`, `--help` | Show help. |
@@ -150,7 +196,7 @@ If the issue has a beginner label (like `good first issue`), it also tells you w
 
 ## Checking many projects (GitHub token)
 
-Without logging in, GitHub allows 60 requests an hour. One check uses about 7 requests, or about 10 when you also check an issue, so you can do about 6 to 8 checks an hour. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
+Without logging in, GitHub allows 60 requests an hour. One check uses about 7 requests, or about 10 when you also check an issue, so you can do about 6 to 8 checks an hour. `--find` uses about 2 more requests for each issue it checks closely, so one `--find` without a token uses about 15 to 20. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
 
 A **token** is like a password that lets a program read GitHub as you, with a much higher limit (5,000 requests an hour). Set it in the `GITHUB_TOKEN` environment variable before you run `can-i-contribute`.
 
@@ -175,6 +221,7 @@ The variable only lasts until you close that terminal window. The token is only 
 - In the organization's `.github` repository: `AI_POLICY.md`, and `CONTRIBUTING.md` when the repository has none.
 - The names (not the contents) of the files at the top of the repository and in `.github/workflows`, to spot CLA and DCO bots, `CLA.md`, `DCO` and `.changeset`.
 - For an issue: its labels, its text, its comments, and the pull requests in the same repository that mention it.
+- With `--find`: the 100 most recently active open issues, then the same issue details for each one it checks closely.
 
 ## Limits
 
