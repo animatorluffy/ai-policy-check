@@ -236,8 +236,10 @@ function renderFind(result, paint) {
   if (parts.length) lines.push(paint('dim', `Left out: ${parts.join('; ')}.`));
   if (find.unchecked > 0) lines.push(paint('dim', `${find.unchecked} more not checked. Raise --limit to see more.`));
   if (find.free.some((i) => i.helpWanted)) lines.push(paint('dim', '★ = the maintainers asked for help (help wanted, good first issue...).'));
-  lines.push('', 'Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.');
-  lines.push(paint('dim', 'Comment on the issue before you start, so others know you are on it.'));
+  if (find.free.length) {
+    lines.push('', 'Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.');
+    lines.push(paint('dim', 'Comment on the issue before you start, so others know you are on it.'));
+  }
   return lines.join('\n');
 }
 

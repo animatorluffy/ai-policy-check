@@ -27,12 +27,11 @@ npx can-i-contribute <paste the link here>
 
 - A **project** link looks like `https://github.com/OWNER/REPO`. You find out whether it takes outside pull requests, its AI rules, and its checklist.
 - An **issue** link looks like `https://github.com/OWNER/REPO/issues/123`. You also find out whether that issue is free.
+- Add **`--find`** to a project link to get a list of open issues nobody is working on yet (see [Find free issues](#find-free-issues)).
 
 `npx` downloads the tool and runs it in one step. The first time, it asks `Ok to proceed? (y)`. Type `y` and press Enter.
 
 > **Windows PowerShell:** if you see *"running scripts is disabled on this system"*, type `npx.cmd` instead of `npx`. It is the same tool, started in a way PowerShell allows.
-
-- Add **`--find`** to a project link to get a list of open issues nobody is working on yet (see [Find free issues](#find-free-issues)).
 
 You can also type just the part after `github.com/` instead of the whole link. For `https://github.com/OWNER/REPO` that is `npx can-i-contribute OWNER/REPO`, and for an issue `npx can-i-contribute OWNER/REPO --issue 123`.
 
@@ -111,6 +110,7 @@ Left out: 3 assigned; 1 with an open pull request; 2 someone offered to fix.
 ★ = the maintainers asked for help (help wanted, good first issue...).
 
 Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.
+Comment on the issue before you start, so others know you are on it.
 ```
 
 - Issues labelled `help wanted`, `good first issue` and similar come first, marked with ★.
@@ -226,6 +226,10 @@ The variable only lasts until you close that terminal window. The token is only 
 ## Limits
 
 This is an automatic guess based on keywords and sentence patterns, so it can be wrong. It can miss rules written in unusual words, rules on a website, or rules in other languages. It can also miss offers to fix an issue that are worded unusually, or that were made somewhere else, like a chat server, and checklist rules that live only in a project's website or wiki. The merge numbers only show recent history, and a project's habits can change. **Always read the policy yourself before opening a PR.** If it gets a project wrong, please [open an issue](https://github.com/animatorluffy/can-i-contribute/issues) with the repository name.
+
+## See also
+
+[pr-scoreboard](https://www.npmjs.com/package/pr-scoreboard) keeps track of your pull requests **after** you open them: how many got merged, and what each open one is waiting on.
 
 ## License
 
