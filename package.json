@@ -1,7 +1,7 @@
 {
   "name": "can-i-contribute",
-  "version": "0.4.0",
-  "description": "Before you open a pull request: check whether a GitHub project takes (and merges) outside pull requests, its AI rules, its contributor checklist (CLA, sign-off, branch, commit style), and whether the issue is still free.",
+  "version": "0.5.0",
+  "description": "Before you open a pull request: check whether a GitHub project takes (and merges) outside pull requests, its AI rules, its contributor checklist (CLA, sign-off, branch, commit style), whether the issue is still free, or find free issues to work on.",
   "type": "module",
   "bin": {
     "ai-policy-check": "bin/cli.js",
@@ -32,7 +32,10 @@
     "good-first-issue",
     "cla",
     "dco",
-    "checklist"
+    "checklist",
+    "help-wanted",
+    "find-issues",
+    "first-contribution"
   ],
   "author": "animatorluffy",
   "license": "MIT",
