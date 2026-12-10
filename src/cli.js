@@ -232,7 +232,11 @@ function renderFind(result, paint) {
     [s.beginner, 'beginner issues (AI not allowed)'],
   ].filter(([n]) => n > 0).map(([n, why]) => `${n} ${why}`);
   lines.push('');
-  lines.push(paint('dim', `Looked at ${find.openIssues} recently active open issues and checked ${find.checked} closely.`));
+  const seen =
+    find.source === 'search'
+      ? `${find.openIssues} open ${find.openIssues === 1 ? 'issue has' : 'issues have'} no one assigned and no linked pull request; checked the ${find.checked} most recently active closely.`
+      : `Looked at ${find.openIssues} recently active open issues and checked ${find.checked} closely.`;
+  lines.push(paint('dim', seen));
   if (parts.length) lines.push(paint('dim', `Left out: ${parts.join('; ')}.`));
   if (find.unchecked > 0) lines.push(paint('dim', `${find.unchecked} more not checked. Raise --limit to see more.`));
   if (find.free.some((i) => i.helpWanted)) lines.push(paint('dim', '★ = the maintainers asked for help (help wanted, good first issue...).'));

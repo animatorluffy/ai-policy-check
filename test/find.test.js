@@ -44,6 +44,7 @@ function fakeClient(issues, details = {}) {
   const calls = [];
   return {
     calls,
+    searchUnclaimedIssues: async () => null,
     listOpenIssues: async () => issues,
     getIssueDetails: async (_o, _r, found) => {
       calls.push(found.number);
@@ -133,4 +134,55 @@ test('--find with an issue link or a bad --limit is an error', async () => {
   assert.match(out.read(), /Give a project link, not an issue/);
   assert.equal(await run(['demo/app', '--find', '--limit', '0'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl: fakeGitHub({}) }), 1);
   assert.match(out.read(), /--limit needs a positive number/);
+});
+
+test('findFreeIssues uses search results first and falls back to the plain list', async () => {
+  const listed = [];
+  const client = {
+    searchUnclaimedIssues: async () => ({ total: 42, items: [issue(5)] }),
+    listOpenIssues: async () => listed.push('list') && [],
+    getIssueDetails: async (_o, _r, found) => ({ issue: found, comments: [], timeline: [] }),
+  };
+  const result = await findFreeIssues(client, 'demo', 'app', { now: NOW });
+  assert.equal(result.source, 'search');
+  assert.equal(result.openIssues, 42);
+  assert.deepEqual(result.free.map((i) => i.number), [5]);
+  assert.deepEqual(listed, []);
+
+  client.searchUnclaimedIssues = async () => {
+    throw new Error('search rate limit');
+  };
+  client.listOpenIssues = async () => [issue(6), issue(7, { pull_request: {} })];
+  const fallback = await findFreeIssues(client, 'demo', 'app', { now: NOW });
+  assert.equal(fallback.source, 'list');
+  assert.equal(fallback.openIssues, 1);
+  assert.deepEqual(fallback.free.map((i) => i.number), [6]);
+});
+
+test('--find asks search for unassigned issues without a linked pull request', async () => {
+  const seen = [];
+  const q = encodeURIComponent('repo:demo/app is:issue is:open no:assignee -linked:pr label:"help wanted"');
+  const routes = {
+    ...repo('You may use AI tools.'),
+    [`${API}/search/issues?q=${q}&sort=updated&order=desc&per_page=100`]: { total_count: 1, items: [issue(9)] },
+  };
+  const out = capture();
+  await run(['demo/app', '--find', '--label', 'help wanted'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl: fakeGitHub(routes, seen), now: NOW });
+  assert.match(out.read(), /#9 {2}Issue 9/);
+  assert.match(out.read(), /1 open issue has no one assigned and no linked pull request; checked the 1 most recently active closely\./);
+  assert.ok(!seen.some((url) => url.includes('/issues?state=open')), 'no plain issue list when search works');
+});
+
+test('a rate limit error says when the limit resets', async () => {
+  const reset = Math.floor(NOW / 1000) + 1800;
+  const fetchImpl = async () => ({ ok: false, status: 403, headers: new Headers({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }), json: async () => ({}) });
+  const out = capture();
+  assert.equal(await run(['demo/app'], { stdout: out.stream, stderr: out.stream, env: {}, fetchImpl }), 1);
+  const time = new Date(reset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  assert.match(out.read(), new RegExp(`60 requests an hour from your internet connection\\. It resets at ${time}\\.\\nTo get 5,000 an hour, set a GITHUB_TOKEN`));
+
+  const slowDown = async () => ({ ok: false, status: 403, headers: new Headers({ 'x-ratelimit-remaining': '12' }), json: async () => ({}) });
+  const out2 = capture();
+  assert.equal(await run(['demo/app'], { stdout: out2.stream, stderr: out2.stream, env: {}, fetchImpl: slowDown }), 1);
+  assert.match(out2.read(), /GitHub asked to slow down/);
 });

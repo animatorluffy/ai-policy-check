@@ -34,7 +34,17 @@ export function preFilter(issues, { skipBeginner = false } = {}) {
 // Looks closer at the candidates (comments and linked pull requests) until
 // `limit` free issues are found or `maxChecks` issues were checked.
 export async function findFreeIssues(client, owner, repo, { repoFullName, limit = 10, maxChecks = limit * 2, label, skipBeginner, now = Date.now() } = {}) {
-  const issues = await client.listOpenIssues(owner, repo, { label });
+  // Search first: one request that already drops assigned issues and issues
+  // with a linked pull request, so fewer closer checks are wasted. Search can
+  // fail (it has its own rate limit), so fall back to the plain issue list.
+  let source = 'search';
+  let found = await client.searchUnclaimedIssues(owner, repo, { label }).catch(() => null);
+  if (!found) {
+    source = 'list';
+    const items = await client.listOpenIssues(owner, repo, { label });
+    found = { total: items.filter((i) => !i.pull_request).length, items };
+  }
+  const issues = found.items;
   const { candidates, skipped } = preFilter(issues, { skipBeginner });
   const free = [];
   const taken = { claimed: 0, taken: 0 };
@@ -59,7 +69,8 @@ export async function findFreeIssues(client, owner, repo, { repoFullName, limit 
     }
   }
   return {
-    openIssues: issues.filter((i) => !i.pull_request).length,
+    source,
+    openIssues: found.total,
     checked,
     unchecked: candidates.length - checked,
     skipped: { ...skipped, ...taken },
