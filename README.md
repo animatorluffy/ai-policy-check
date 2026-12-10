@@ -106,7 +106,7 @@ Free issues:
       https://github.com/example-org/notes-app/issues/118
 
 38 open issues have no one assigned and no linked pull request; checked the 6 most recently active closely.
-Left out: 1 with an open pull request; 2 someone offered to fix.
+Left out: 1 with an open pull request; 2 someone offered to fix; 1 that may already be fixed.
 ★ = the maintainers asked for help (help wanted, good first issue...).
 
 Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.
@@ -115,6 +115,7 @@ Comment on the issue before you start, so others know you are on it.
 
 - Issues labelled `help wanted`, `good first issue` and similar come first, marked with ★.
 - Issues labelled `wontfix`, `duplicate`, `question`, `needs triage` and similar are left out, because they are not waiting for a fix.
+- Issues that look free but are not are left out too: a comment names a pull request for it, someone wrote that it no longer happens or cannot be reproduced, or the last comment asks the reporter for details they have not given yet.
 - If the project bans AI help on beginner issues, those are left out too.
 - It does not search at all when the project takes no outside pull requests or bans AI help.
 - It lists 10 free issues (5 without a GitHub token). Change that with `--limit`, and look only at one label with `--label "help wanted"`.
@@ -161,6 +162,9 @@ Lines that can appear under the verdict:
 | **! Someone offered to work on it** | Someone wrote something like "I'd like to work on this" or "Happy to open a PR". Ask them first. If the offer is old and there is no pull request, the issue may be free. |
 | **✗ Someone is already on it** | Someone is assigned, or there is an open pull request for it. Pick another issue. |
 | **✗ This issue is closed** | Pick another issue. |
+| **! A comment names a pull request for it** | A comment links to a pull request, or says something like "draft in PR #812", that is not linked to the issue. Open it: if it is still open, someone is already on this. |
+| **! It may already be fixed** | Someone wrote that it no longer happens, cannot be reproduced, or is already fixed, and nobody said it still happens after that. Check it on the newest version before you start. |
+| **! It is waiting for the reporter to answer** | The last comment asks the person who reported it for details, like their version or config. The maintainers need that answer first. |
 
 If the issue has a beginner label (like `good first issue`), it also tells you whether the project bans AI help on it. If you paste a pull request link instead of an issue link, it says so, because there is nothing to claim.
 

@@ -93,6 +93,9 @@ const AVAILABILITY = {
   claimed: ['yellow', '! Someone offered to work on it'],
   taken: ['red', '✗ Someone is already on it'],
   closed: ['red', '✗ This issue is closed'],
+  'pr-mentioned': ['yellow', '! A comment names a pull request for it'],
+  'maybe-fixed': ['yellow', '! It may already be fixed'],
+  waiting: ['yellow', '! It is waiting for the reporter to answer'],
 };
 
 const STALE_DAYS = 14;
@@ -169,6 +172,17 @@ function renderAvailability(issue, paint) {
     if (claim.released) lines.push(paint('dim', `    • ${text} (later stepped back)`));
     else lines.push(paint('yellow', `    ! ${text}`));
   }
+  for (const pr of issue.mentionedPullRequests ?? []) {
+    lines.push(paint('yellow', `    ! @${pr.user} mentioned pull request #${pr.number} ${ago(pr.daysAgo)}`));
+  }
+  if (issue.notReproducible) {
+    const n = issue.notReproducible;
+    lines.push(paint('yellow', `    ! @${n.user} wrote ${ago(n.daysAgo)}: "${n.quote}"`));
+  }
+  if (issue.waitingOnReporter) {
+    const w = issue.waitingOnReporter;
+    lines.push(paint('yellow', `    ! @${w.user} asked @${w.reporter} ${ago(w.daysAgo)}: "${w.quote}" (no answer yet)`));
+  }
   if (merged.length) {
     lines.push(paint('dim', `    • Already merged: ${merged.map((pr) => `#${pr.number}`).join(', ')}. Check whether the issue still needs work.`));
   }
@@ -185,6 +199,9 @@ function renderAvailability(issue, paint) {
       : 'Ask them in the issue whether they still plan to work on it, before you start.',
     taken: 'Pick another issue, or ask in the issue whether help is wanted.',
     closed: 'Pick another issue.',
+    'pr-mentioned': 'Open that pull request: if it is still open, someone is already on this. Pick another issue, or ask first.',
+    'maybe-fixed': 'Check that the problem still happens on the newest version before you start. If it does not, there is nothing to fix.',
+    waiting: 'The maintainers need more details from the reporter first. Pick another issue, or wait for the answer.',
   }[issue.availability];
   lines.push(`    ${advice}`);
   return lines;
@@ -228,6 +245,9 @@ function renderFind(result, paint) {
     [s.assigned, 'assigned'],
     [s.taken, 'with an open pull request'],
     [s.claimed, 'someone offered to fix'],
+    [s['pr-mentioned'], 'with a pull request named in a comment'],
+    [s['maybe-fixed'], 'that may already be fixed'],
+    [s.waiting, 'waiting for the reporter'],
     [s.label, 'labelled wontfix, duplicate, question or similar'],
     [s.beginner, 'beginner issues (AI not allowed)'],
   ].filter(([n]) => n > 0).map(([n, why]) => `${n} ${why}`);

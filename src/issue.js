@@ -23,6 +23,26 @@ const RELEASE =
 
 const DAY = 24 * 60 * 60 * 1000;
 
+// "Cannot reproduce", "no longer happens on main", "already fixed": the issue may need no fix.
+const NOT_REPRODUCIBLE = new RegExp(
+  [
+    String.raw`\b(?:can(?:no|')?t|could(?:n'?t| not)|unable to|not able to|failed to)\s+(?:reproduce|repro)\b`,
+    String.raw`\bno longer (?:reproduc|happen|occur)`,
+    String.raw`\b(?:does(?:n'?t| not)|did(?:n'?t| not)) (?:reproduce|happen|occur) (?:any ?more|on (?:main|master|the latest|latest))`,
+    String.raw`\b(?:already|has been|have been|was|seems(?: to be)?|appears(?: to be)?|looks) (?:fixed|resolved)\b`,
+    String.raw`\bno (?:patch|fix|change|code change)s? (?:is |are )?(?:needed|required)\b`,
+    String.raw`\bworks (?:fine |correctly |as expected )?(?:for me )?(?:on|in|with) (?:main|master|(?:the )?latest|v?\d)`,
+  ].join('|'),
+  'i',
+);
+// A later "still happens" from someone cancels a "cannot reproduce".
+const STILL_BROKEN = /\b(?:still (?:happen|occur|reproduc|see|get|broken|an issue|a problem|fail)|i can reproduce|can confirm (?:this|the (?:bug|issue|problem))|i'?m (?:also )?seeing)/i;
+// A question back to the reporter: the issue waits for their answer.
+const ASKS_FOR_INFO =
+  /\b(?:could|can|would) you (?:please )?(?:share|provide|post|send|attach|give|confirm|check|try|paste|add|clarify)\b|\bplease (?:share|provide|post|send|attach|confirm|clarify)\b|\b(?:what|which) version\b|\bminimal (?:reproduc|example)/i;
+const PR_WORDS = String.raw`(?:pr|pull request|draft(?: pr)?)`;
+
+
 export const isBot = (user) => !user || user.type === 'Bot' || /\[bot\]$/i.test(user.login ?? '');
 
 // The lines someone wrote themselves: no code blocks, no quoted replies.
@@ -63,6 +83,28 @@ export function findClaim(markdown) {
 }
 
 export const findRelease = (markdown) => ownLines(markdown).some((line) => RELEASE.test(line));
+
+// The first sentence matching `pattern` in someone's own words, or null.
+export function findSentence(markdown, pattern) {
+  for (const line of ownLines(markdown)) {
+    for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+      if (pattern.test(sentence)) return shorten(sentence);
+    }
+  }
+  return null;
+}
+
+// Pull request numbers in this repository that a comment names: a link, or "PR #12".
+export function mentionedPullRequests(markdown, repoFullName) {
+  const text = String(markdown ?? '');
+  const numbers = new Set();
+  if (repoFullName) {
+    const escaped = repoFullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const m of text.matchAll(new RegExp(String.raw`github\.com/${escaped}/pull/(\d+)`, 'gi'))) numbers.add(Number(m[1]));
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`\b${PR_WORDS}\s*#(\d+)\b`, 'gi'))) numbers.add(Number(m[1]));
+  return [...numbers];
+}
 
 function pullRequestsFromTimeline(timeline, repoFullName) {
   const byNumber = new Map();
@@ -114,11 +156,55 @@ export function checkIssueStatus({ issue, comments = [], timeline = [], repoFull
     });
   }
   const activeClaims = claims.filter((c) => !c.released);
+  const daysAgo = (post) => Math.max(0, Math.floor((now - Date.parse(post.created_at)) / DAY));
+  const replies = posts.slice(1); // comments, not the issue text itself
+  const reporter = issue.user?.login;
+
+  // Pull requests named in comments that the timeline did not link to the issue.
+  const known = new Set(pullRequests.map((pr) => pr.number));
+  const mentionedPrs = [];
+  for (const post of replies) {
+    for (const number of mentionedPullRequests(post.body, repoFullName)) {
+      if (known.has(number) || number === issue.number) continue;
+      known.add(number);
+      mentionedPrs.push({ number, user: post.user.login, daysAgo: daysAgo(post) });
+    }
+  }
+
+  // Someone says it no longer happens, and nobody said it still does after that.
+  let notReproducible = null;
+  for (const [index, post] of replies.entries()) {
+    const quote = findSentence(post.body, NOT_REPRODUCIBLE);
+    if (!quote) continue;
+    const contradicted = replies.slice(index + 1).some((later) => findSentence(later.body, STILL_BROKEN));
+    notReproducible = contradicted ? null : { user: post.user.login, quote, daysAgo: daysAgo(post) };
+  }
+
+  // The last comment asks the reporter for details, and they have not answered.
+  let waitingOnReporter = null;
+  const last = replies.at(-1);
+  if (last && reporter && last.user.login !== reporter) {
+    const quote = findSentence(last.body, ASKS_FOR_INFO);
+    if (quote) waitingOnReporter = { user: last.user.login, reporter, quote, daysAgo: daysAgo(last) };
+  }
 
   let availability = 'free';
   if (issue.state === 'closed') availability = 'closed';
   else if (assignees.length || openPullRequests.length) availability = 'taken';
   else if (activeClaims.length) availability = 'claimed';
+  else if (mentionedPrs.length) availability = 'pr-mentioned';
+  else if (notReproducible) availability = 'maybe-fixed';
+  else if (waitingOnReporter) availability = 'waiting';
 
-  return { ...base, state: issue.state, availability, assignees, pullRequests, claims };
+  return {
+    ...base,
+    state: issue.state,
+    availability,
+    assignees,
+    pullRequests,
+    claims,
+    mentionedPullRequests: mentionedPrs,
+    notReproducible,
+    waitingOnReporter,
+  };
 }
