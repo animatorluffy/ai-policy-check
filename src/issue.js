@@ -13,6 +13,7 @@ const CLAIM = new RegExp(
     String.raw`\b(?:please )?assign (?:this |it )?(?:issue )?(?:to )?me\b`,
     String.raw`^\/assign\b`,
     String.raw`\b(?:i'?m|i am) (?:currently |already |now )?(?:working on (?:this|it|a fix|a pr|a patch)|on it)\b`,
+    String.raw`\b(?:i'?ve|i have) (?:already )?(?:started|begun|been) (?:to |on |working on )?(?:organi[sz]e |prepare |preparing |write |writing |work on |put together )?(?:a |the )?(?:fix|pr|pull request|patch)\b`,
     String.raw`^\[x\].*\b(?:willing|submit|open a|send a|work on|fix|implement|contribute)\b`,
   ].join('|'),
   'i',

@@ -50,6 +50,8 @@ test('findClaim spots the usual ways people offer to fix an issue', () => {
     "I'm working on a fix.",
     'I will submit a pull request later today.',
     '- [x] Yes I am willing to submit a PR!',
+    "I've started to organise a fix but will need to set up a test environment first.",
+    'I have already begun a PR for this.',
   ]) {
     assert.ok(findClaim(text), `should be a claim: ${text}`);
   }
