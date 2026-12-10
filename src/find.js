@@ -47,7 +47,7 @@ export async function findFreeIssues(client, owner, repo, { repoFullName, limit 
   const issues = found.items;
   const { candidates, skipped } = preFilter(issues, { skipBeginner });
   const free = [];
-  const taken = { claimed: 0, taken: 0 };
+  const taken = { claimed: 0, taken: 0, 'pr-mentioned': 0, 'maybe-fixed': 0, waiting: 0 };
   let checked = 0;
   for (const issue of candidates) {
     if (free.length >= limit || checked >= maxChecks) break;

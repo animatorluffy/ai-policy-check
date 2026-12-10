@@ -67,7 +67,7 @@ test('findFreeIssues keeps only issues nobody is on', async () => {
   const result = await findFreeIssues(client, 'demo', 'app', { repoFullName: 'demo/app', now: NOW });
   assert.deepEqual(result.free.map((i) => i.number), [1]);
   assert.equal(result.free[0].updatedDaysAgo, 3);
-  assert.deepEqual(result.skipped, { assigned: 0, label: 0, beginner: 0, taken: 1, claimed: 1 });
+  assert.deepEqual(result.skipped, { assigned: 0, label: 0, beginner: 0, taken: 1, claimed: 1, 'pr-mentioned': 0, 'maybe-fixed': 0, waiting: 0 });
   assert.equal(result.checked, 3);
 });
 
