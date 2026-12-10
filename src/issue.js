@@ -39,7 +39,7 @@ const NOT_REPRODUCIBLE = new RegExp(
 const STILL_BROKEN = /\b(?:still (?:happen|occur|reproduc|see|get|broken|an issue|a problem|fail)|i can reproduce|can confirm (?:this|the (?:bug|issue|problem))|i'?m (?:also )?seeing)/i;
 // A question back to the reporter: the issue waits for their answer.
 const ASKS_FOR_INFO =
-  /\b(?:could|can|would) you (?:please )?(?:share|provide|post|send|attach|give|confirm|check|try|paste|add|clarify)\b|\bplease (?:share|provide|post|send|attach|confirm|clarify)\b|\b(?:what|which) version\b|\bminimal (?:reproduc|example)/i;
+  /\b(?:could|can|would) you (?:please )?(?:share|provide|post|send|attach|give|confirm|check|try|paste|add|clarify|say|tell|show|describe|explain|include)\b|\bplease (?:share|provide|post|send|attach|confirm|clarify|say|tell|show|describe|explain|include)\b|\b(?:what|which) version\b|\bminimal (?:reproduc|example)/i;
 const PR_WORDS = String.raw`(?:pr|pull request|draft(?: pr)?)`;
 
 

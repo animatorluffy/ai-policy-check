@@ -160,6 +160,10 @@ test('a question to the reporter without an answer means it is waiting on them',
   assert.equal(asked.availability, 'waiting');
   assert.equal(asked.waitingOnReporter.reporter, 'reporter');
 
+  // Real wording from sqlfluff #7193: "say" and "paste" asked of the reporter.
+  const say = status([comment('helper', '@reporter could you say which side the editor runs on, and paste what it printed?')]);
+  assert.equal(say.availability, 'waiting');
+
   const answered = status([
     comment('maintainer', 'Could you share your config file?', '2026-12-03T12:00:00Z'),
     comment('reporter', 'Here it is: dialect = ansi', '2026-12-04T12:00:00Z'),
