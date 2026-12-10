@@ -18,6 +18,20 @@ export function parseTarget(input) {
   return { owner: match[1], repo: match[2], issue: match[3] ? Number(match[3]) : undefined };
 }
 
+// GitHub says in a header when the limit resets (seconds since 1970).
+export function rateLimitMessage(res, hasToken) {
+  // A 403 with requests left is GitHub's short "slow down" limit, not the hourly one.
+  if (res.headers?.get?.('x-ratelimit-remaining') && res.headers.get('x-ratelimit-remaining') !== '0') {
+    return 'GitHub asked to slow down (too many requests in a short time). Wait a few minutes and try again.';
+  }
+  const reset = Number(res.headers?.get?.('x-ratelimit-reset'));
+  const when = reset
+    ? `It resets at ${new Date(reset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+    : 'It resets within an hour.';
+  if (hasToken) return `GitHub rate limit reached. ${when}`;
+  return `GitHub rate limit reached: without a token, GitHub allows 60 requests an hour from your internet connection. ${when}\nTo get 5,000 an hour, set a GITHUB_TOKEN environment variable (see "Checking many projects" in the README).`;
+}
+
 export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'can-i-contribute' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -25,11 +39,7 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
   async function api(path) {
     const res = await fetchImpl(`${API}${path}`, { headers });
     if (res.status === 404) return null;
-    if (res.status === 403 || res.status === 429) {
-      throw new GitHubError(
-        'GitHub rate limit reached. Wait an hour, or set a GITHUB_TOKEN environment variable to get a higher limit.',
-      );
-    }
+    if (res.status === 403 || res.status === 429) throw new GitHubError(rateLimitMessage(res, Boolean(token)));
     if (!res.ok) throw new GitHubError(`GitHub API error ${res.status} for ${path}`);
     return res.json();
   }
@@ -135,5 +145,14 @@ export function createClient({ token, fetchImpl = globalThis.fetch } = {}) {
     return Array.isArray(issues) ? issues : [];
   }
 
-  return { collectPolicyFiles, getIssue, getIssueDetails, getRecentClosedPulls, listOpenIssues };
+  // Open issues with no one assigned and no linked pull request, most recently
+  // active first, in one search request. Returns null if search is unavailable.
+  async function searchUnclaimedIssues(owner, repo, { label } = {}) {
+    const terms = [`repo:${owner}/${repo}`, 'is:issue', 'is:open', 'no:assignee', '-linked:pr'];
+    if (label) terms.push(`label:"${label.replace(/"/g, '')}"`);
+    const found = await api(`/search/issues?q=${encodeURIComponent(terms.join(' '))}&sort=updated&order=desc&per_page=100`);
+    return found && Array.isArray(found.items) ? { total: found.total_count ?? found.items.length, items: found.items } : null;
+  }
+
+  return { collectPolicyFiles, getIssue, getIssueDetails, getRecentClosedPulls, listOpenIssues, searchUnclaimedIssues };
 }

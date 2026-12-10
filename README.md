@@ -105,8 +105,8 @@ Free issues:
       bug; 0 comments, updated 9 days ago
       https://github.com/example-org/notes-app/issues/118
 
-Looked at 64 recently active open issues and checked 6 closely.
-Left out: 3 assigned; 1 with an open pull request; 2 someone offered to fix.
+38 open issues have no one assigned and no linked pull request; checked the 6 most recently active closely.
+Left out: 1 with an open pull request; 2 someone offered to fix.
 ★ = the maintainers asked for help (help wanted, good first issue...).
 
 Next: run can-i-contribute <issue link> on the one you pick, for the full check and checklist.
@@ -119,7 +119,7 @@ Comment on the issue before you start, so others know you are on it.
 - It does not search at all when the project takes no outside pull requests or bans AI help.
 - It lists 10 free issues (5 without a GitHub token). Change that with `--limit`, and look only at one label with `--label "help wanted"`.
 
-It looks at the 100 most recently active open issues and checks them one by one, so a project with many old issues can have free ones it does not reach. Always run the full check on the issue you pick, and comment on the issue before you start.
+First it asks GitHub's search for open issues with no one assigned and no linked pull request. Then it checks the most recently active of those one by one, for pull requests that mention the issue and comments like "I'd like to work on this". It checks at most twice the `--limit`, so in a busy project it can miss free issues further down; raise `--limit` to look further. Always run the full check on the issue you pick, and comment on the issue before you start.
 
 ## What the answers mean
 
@@ -196,7 +196,7 @@ If the issue has a beginner label (like `good first issue`), it also tells you w
 
 ## Checking many projects (GitHub token)
 
-Without logging in, GitHub allows 60 requests an hour. One check uses about 7 requests, or about 10 when you also check an issue, so you can do about 6 to 8 checks an hour. `--find` uses about 2 more requests for each issue it checks closely, so one `--find` without a token uses about 15 to 20. If you see *"GitHub rate limit reached"*, wait an hour or use a token.
+Without a token, GitHub allows 60 requests an hour **from your internet connection**, shared by every program on it that uses GitHub without a token. One check uses about 7 requests, or about 10 when you also check an issue, so you can do about 6 to 8 checks an hour. `--find` adds 1 search plus about 2 requests for each issue it checks closely: about 10 to 30 in all, so 2 or 3 `--find` runs an hour. If you see *"GitHub rate limit reached"*, it tells you when the limit resets. Wait until then, or use a token.
 
 A **token** is like a password that lets a program read GitHub as you, with a much higher limit (5,000 requests an hour). Set it in the `GITHUB_TOKEN` environment variable before you run `can-i-contribute`.
 
@@ -221,7 +221,7 @@ The variable only lasts until you close that terminal window. The token is only 
 - In the organization's `.github` repository: `AI_POLICY.md`, and `CONTRIBUTING.md` when the repository has none.
 - The names (not the contents) of the files at the top of the repository and in `.github/workflows`, to spot CLA and DCO bots, `CLA.md`, `DCO` and `.changeset`.
 - For an issue: its labels, its text, its comments, and the pull requests in the same repository that mention it.
-- With `--find`: the 100 most recently active open issues, then the same issue details for each one it checks closely.
+- With `--find`: a GitHub search for open issues with no one assigned and no linked pull request (or, if search is unavailable, the 100 most recently active open issues), then the same issue details for each one it checks closely.
 
 ## Limits
 

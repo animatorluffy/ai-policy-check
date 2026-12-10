@@ -1,6 +1,6 @@
 {
   "name": "can-i-contribute",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Before you open a pull request: check whether a GitHub project takes (and merges) outside pull requests, its AI rules, its contributor checklist (CLA, sign-off, branch, commit style), whether the issue is still free, or find free issues to work on.",
   "type": "module",
   "bin": {
