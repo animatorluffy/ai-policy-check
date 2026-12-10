@@ -72,7 +72,8 @@ export async function findFreeIssues(client, owner, repo, { repoFullName, limit 
     source,
     openIssues: found.total,
     checked,
-    unchecked: candidates.length - checked,
+    // Search can find more issues than the 100 it returns; count those too.
+    unchecked: Math.max(0, found.total - (issues.filter((i) => !i.pull_request).length - candidates.length) - checked),
     skipped: { ...skipped, ...taken },
     free,
   };

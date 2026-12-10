@@ -146,6 +146,7 @@ test('findFreeIssues uses search results first and falls back to the plain list'
   const result = await findFreeIssues(client, 'demo', 'app', { now: NOW });
   assert.equal(result.source, 'search');
   assert.equal(result.openIssues, 42);
+  assert.equal(result.unchecked, 41, 'counts issues search found but did not return');
   assert.deepEqual(result.free.map((i) => i.number), [5]);
   assert.deepEqual(listed, []);
 
