@@ -5,6 +5,7 @@ import { checkIssueStatus } from './issue.js';
 import { buildChecklist } from './checklist.js';
 import { blockedReason, openness, outsideMergeStats } from './activity.js';
 import { findFreeIssues } from './find.js';
+import { findAgentTraps } from './traps.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -212,6 +213,20 @@ const FIND_STOP = {
   banned: 'Not searching for issues: this project looks like it bans AI help.',
 };
 
+function renderTraps(traps, paint) {
+  const lines = [paint('yellow', paint('bold', `! Lines aimed at AI tools (${traps.length})`))];
+  let lastFile;
+  for (const trap of traps) {
+    if (trap.file !== lastFile) lines.push(`  ${paint('dim', trap.file)}`);
+    lastFile = trap.file;
+    const where = trap.hidden ? paint('dim', ' (hidden in a comment)') : '';
+    lines.push(`    ${paint('yellow', '!')} "${shorten(trap.sentence, 300)}"${where}`);
+  }
+  lines.push('  An AI coding tool reads these files and may follow these lines without telling you.');
+  lines.push('  If one helps you, check every file and line it adds before you commit.');
+  return lines;
+}
+
 function renderFind(result, paint) {
   const lines = [`${paint('bold', result.repo)}  ${paint('dim', result.url)}`, ''];
   const open = result.outsidePullRequests;
@@ -219,6 +234,11 @@ function renderFind(result, paint) {
   const [color, label] = VERDICTS[result.verdict];
   lines.push(`AI rules: ${paint(color, paint('bold', label))}`);
   if (result.beginnerBan) lines.push(paint('red', '  ✗ AI is not allowed on beginner issues, so those are left out'));
+  const traps = result.agentTraps.length;
+  if (traps) {
+    const what = traps === 1 ? '1 line aimed at AI tools (run without --find to see it)' : `${traps} lines aimed at AI tools (run without --find to see them)`;
+    lines.push(paint('yellow', `  ! ${what}`));
+  }
   lines.push('');
   const find = result.find;
   if (find.stopped) {
@@ -281,6 +301,7 @@ function render(result, paint) {
     lines.push('  • It has instructions for AI coding tools (like AGENTS.md), so AI tools are expected,');
     lines.push('    but no written rule for contributors was found. Ask in the issue before opening a PR.');
   }
+  if (result.agentTraps.length) lines.push('', ...renderTraps(result.agentTraps, paint));
 
   if (result.issue) {
     const { number, title, labels } = result.issue;
@@ -372,6 +393,7 @@ export async function run(
       outsidePullRequests: { ...openness({ settings, stats }), settings, stats },
       ...analyze(files),
       hasAgentInstructions: files.some((f) => isAIFile(f.path) && !/AI[_-]?POLICY/i.test(f.path)),
+      agentTraps: findAgentTraps(files),
       checklist: buildChecklist(files, repoInfo),
       checked: files.map((f) => f.label),
     };
